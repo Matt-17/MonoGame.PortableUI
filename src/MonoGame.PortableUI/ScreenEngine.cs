@@ -192,7 +192,8 @@ namespace MonoGame.PortableUI
         /// <summary>
         ///     Draws <paramref name="content"/> (a control not in any tree) into a PNG instead of onto the screen: laid out
         ///     at <paramref name="width"/> layout units and as tall as it wants, in the active screen's theme and fonts, at
-        ///     <paramref name="scale"/> pixels per unit (0: as the screen is drawn). For a card to share or a code to
+        ///     <paramref name="scale"/> pixels per unit (0: as the screen is drawn; less where the image would be more than
+        ///     4096 pixels a side, the limit of a texture). For a card to share or a code to
         ///     save. Uncovered parts stay transparent, so give the content a background. Game thread only (an event
         ///     handler, an update); the screen on display is not disturbed.
         /// <code>

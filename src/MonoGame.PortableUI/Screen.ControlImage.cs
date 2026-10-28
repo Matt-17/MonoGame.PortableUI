@@ -14,7 +14,8 @@ namespace MonoGame.PortableUI
         /// <summary>
         ///     Draws <paramref name="content"/>, which must not be in a tree, alone into a PNG: laid out at
         ///     <paramref name="width"/> (layout units) and as tall as it wants to be, in this screen's theme and fonts, at
-        ///     <paramref name="scale"/> pixels per unit (0: as the screen is drawn). Uncovered parts stay transparent: give
+        ///     <paramref name="scale"/> pixels per unit (0: as the screen is drawn; less where the image would be more than
+        ///     4096 pixels a side). Uncovered parts stay transparent: give
         ///     the content a background. Backdrop brushes (glass, progressive blur) have no backdrop here. Game thread only.
         /// </summary>
         internal byte[] RenderToPng(GraphicsDevice device, Control content, float width, float scale)
@@ -41,10 +42,10 @@ namespace MonoGame.PortableUI
                     content.UpdateLayout(new Rect(0, 0, width, height));
                 }
 
-                var pixelWidth = (int)Math.Ceiling(width * scale);
-                var pixelHeight = (int)Math.Ceiling(height * scale);
-                if (pixelWidth > MaxLayerSize || pixelHeight > MaxLayerSize)
-                    throw new InvalidOperationException($"The image would be {pixelWidth}×{pixelHeight} pixels, more than {MaxLayerSize}.");
+                // A texture holds at most MaxLayerSize pixels a side: a longer image comes at a smaller scale.
+                scale = Math.Min(scale, MaxLayerSize / Math.Max(width, height));
+                var pixelWidth = Math.Min((int)Math.Ceiling(width * scale), MaxLayerSize);
+                var pixelHeight = Math.Min((int)Math.Ceiling(height * scale), MaxLayerSize);
 
                 var previousTargets = RenderTargetHelper.SnapshotRenderTargets(device);
                 var previousScissor = device.ScissorRectangle;

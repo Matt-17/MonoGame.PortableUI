@@ -505,9 +505,17 @@ namespace MonoGame.PortableUI
                     ComposeLayer(spriteBatch, _themeLayers[i - 1], layer.Target, frameTargets);
             }
 
-            var newest = _themeLayers[_themeLayers.Count - 1];
-            if (newest.Style != ThemeTransitionStyle.ElementFade)
-                ComposeLayer(spriteBatch, newest, null, frameTargets);
+            // The newest picture goes onto the frame. An element fade draws inside the tree, so the picture below it
+            // does (a tapped reveal Android's own change followed); the frame's targets are bound again either way, or
+            // the frame would end inside a picture and never be presented.
+            var top = _themeLayers.FindLast(l => l.Style != ThemeTransitionStyle.ElementFade);
+            if (top == null || !ComposeLayer(spriteBatch, top, null, frameTargets))
+            {
+                if (frameTargets.Length == 0)
+                    device.SetRenderTarget(null);
+                else
+                    device.SetRenderTargets(frameTargets);
+            }
             RecordBatchFlush();
             RequestRedraw();
         }
@@ -542,10 +550,11 @@ namespace MonoGame.PortableUI
         }
 
         // Lays a change's old look over a target (null: the frame's targets), punched by the growing circle or faded.
-        private void ComposeLayer(SpriteBatch spriteBatch, ThemeLayer layer, RenderTarget2D? onto, RenderTargetBinding[] frameTargets)
+        // Answers false when it has no picture (and bound nothing).
+        private bool ComposeLayer(SpriteBatch spriteBatch, ThemeLayer layer, RenderTarget2D? onto, RenderTargetBinding[] frameTargets)
         {
             if (layer.Target == null || layer.Target.IsDisposed)
-                return;
+                return false;
             var device = spriteBatch.GraphicsDevice;
             var width = layer.Target.Width;
             var height = layer.Target.Height;
@@ -583,6 +592,7 @@ namespace MonoGame.PortableUI
             spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend);
             spriteBatch.Draw(layer.Target, new Rectangle(0, 0, width, height), Color.White * fade);
             spriteBatch.End();
+            return true;
         }
 
         private static Texture2D? _revealMask;
