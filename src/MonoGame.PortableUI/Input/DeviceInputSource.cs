@@ -23,7 +23,7 @@ namespace MonoGame.PortableUI.Input
         /// <summary>
         ///     The buttons held now, plus (on DesktopGL) those pressed since the previous frame: a click pressed and
         ///     released between two polls, as during a slow frame, then reads as pressed for one frame instead of
-        ///     never.
+        ///     never. WindowsDX has no SDL to count presses and only polls.
         /// </summary>
         public IReadOnlyCollection<MouseButton> PressedMouseButtons
         {
@@ -57,7 +57,7 @@ namespace MonoGame.PortableUI.Input
             if (now == _clicksTime)
                 return;
             _clicksTime = now;
-#if !ANDROID
+#if !ANDROID && !WINDOWS
             if (SdlMouseClicks.TryInstall())
             {
                 _leftClicked = SdlMouseClicks.Take(SdlMouseClicks.Left) > 0;
@@ -71,7 +71,7 @@ namespace MonoGame.PortableUI.Input
         internal void DiscardClicks()
         {
             _leftClicked = _rightClicked = _middleClicked = false;
-#if !ANDROID
+#if !ANDROID && !WINDOWS
             SdlMouseClicks.Discard();
 #endif
         }

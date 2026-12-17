@@ -35,7 +35,7 @@ namespace MonoGame.PortableUI.Effects
         private static Effect? LoadEffect(GraphicsDevice graphicsDevice, string name)
         {
             var assembly = typeof(EffectCache).GetTypeInfo().Assembly;
-            var resourceName = $"MonoGame.PortableUI.Effects.compiled.{name}.ogl.mgfxo";
+            var resourceName = $"MonoGame.PortableUI.Effects.compiled.{name}.{CoreShaders.Profile}.mgfxo";
             using var stream = assembly.GetManifestResourceStream(resourceName);
             if (stream == null)
                 return null;

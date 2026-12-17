@@ -1,9 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <!-- Multi-target: net10.0 (DesktopGL) + net10.0-android, mirroring the core library.
+    <!-- Multi-target: net10.0 (DesktopGL) + net10.0-windows (WindowsDX) + net10.0-android, mirroring the core library.
          Clear the inherited singular TargetFramework so the SDK performs the multi-targeting fan-out. -->
     <TargetFramework></TargetFramework>
-    <TargetFrameworks>net10.0;net10.0-android</TargetFrameworks>
+    <TargetFrameworks>net10.0;net10.0-windows;net10.0-android</TargetFrameworks>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <SupportedOSPlatformVersion Condition="$(TargetFramework.EndsWith('-android'))">21.0</SupportedOSPlatformVersion>
     <!-- The MonoGame. prefix is reserved on NuGet, new IDs under it are rejected (409). -->
     <PackageId>CodeIX.PortableUI.Themes</PackageId>
@@ -24,7 +25,8 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.SourceLink.GitHub" PrivateAssets="all" />
-    <PackageReference Include="MonoGame.Framework.DesktopGL" Condition="!$(TargetFramework.EndsWith('-android'))" />
+    <PackageReference Include="MonoGame.Framework.DesktopGL" Condition="'$(TargetFramework)' == 'net10.0'" />
+    <PackageReference Include="MonoGame.Framework.WindowsDX" Condition="$(TargetFramework.EndsWith('-windows'))" />
     <PackageReference Include="MonoGame.Framework.Android" Condition="$(TargetFramework.EndsWith('-android'))" />
   </ItemGroup>
   <ItemGroup>

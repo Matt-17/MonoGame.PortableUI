@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **WindowsDX (DirectX 11) target `net10.0-windows`:** the core, effects and themes packages now also build against `MonoGame.Framework.WindowsDX`, so a game on DirectX can use PortableUI (an app targeting `net10.0-windows` gets it; `net10.0` stays DesktopGL). Every shader ships compiled for both backends (`*.ogl.mgfxo`, `*.dx11.mgfxo`, shader model `ps_4_0_level_9_3`, which loads on Reach and HiDef devices) and the one of the running backend is loaded (`CoreShaders.Profile`). `eng/build-effects.ps1` compiles both. Fast clicks between two polls are only counted on DesktopGL (SDL); WindowsDX polls.
+- **Fix: ambiguous cref in `ToastOverflowPolicy`** broke the build with warnings as errors.
+
 - **`QrCode` reproduces a given code module for module (`Mode`, `BoostErrorCorrection`, `Version`, `Mask`):** `Mode` Auto (default) stores digits in numeric and digits, upper-case letters and ` $%*+-./:` in alphanumeric mode, so such codes come out smaller than in byte mode; Numeric, Alphanumeric and Byte fix it. `BoostErrorCorrection` false keeps `ErrorCorrection` as given, `Version` 1-40 fixes the size (0: the smallest), `Mask` 0-7 fixes the mask (null: the lowest penalty). Together they match a printed ticket exactly.
 - **A control drawn into a PNG (`ScreenEngine.RenderToPng(content, width, scale = 0)`):** lays out a control that is not on screen at a width (as tall as it wants, wrapping text included) and draws it with the active screen's theme and fonts into PNG bytes, at the screen's scale or a given one. For a card to share or a code to save; the screen on display is not disturbed. Game thread only; give the content a background, uncovered parts stay transparent.
 

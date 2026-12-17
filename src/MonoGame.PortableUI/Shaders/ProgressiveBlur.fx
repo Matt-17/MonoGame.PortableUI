@@ -1,3 +1,10 @@
+// OpenGL (DesktopGL, Android) keeps shader model 3; DirectX 11 (WindowsDX) needs model 4 at feature level 9_3, which also loads on a Reach device.
+#if OPENGL
+#define PS_SHADERMODEL ps_3_0
+#else
+#define PS_SHADERMODEL ps_4_0_level_9_3
+#endif
+
 // PortableUI progressive blur (SpriteBatch-compatible: pixel shaders only). A band of content is blurred with a
 // radius that falls from the edge row to zero; uv covers the band, so the strength of a row is the smoothstep of
 // 1 - |uv.y - EdgeV| * Slope (eased in, so the blur sets in without a visible start).
@@ -84,7 +91,7 @@ technique Blur
 {
     pass P0
     {
-        PixelShader = compile ps_3_0 BlurPS();
+        PixelShader = compile PS_SHADERMODEL BlurPS();
     }
 }
 
@@ -92,7 +99,7 @@ technique Compose
 {
     pass P0
     {
-        PixelShader = compile ps_3_0 ComposePS();
+        PixelShader = compile PS_SHADERMODEL ComposePS();
     }
 }
 
@@ -100,6 +107,6 @@ technique Tint
 {
     pass P0
     {
-        PixelShader = compile ps_3_0 TintPS();
+        PixelShader = compile PS_SHADERMODEL TintPS();
     }
 }

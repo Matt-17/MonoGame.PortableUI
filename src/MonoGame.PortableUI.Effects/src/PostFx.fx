@@ -1,3 +1,10 @@
+// OpenGL (DesktopGL, Android) keeps shader model 3; DirectX 11 (WindowsDX) needs model 4 at feature level 9_3, which also loads on a Reach device.
+#if OPENGL
+#define PS_SHADERMODEL ps_3_0
+#else
+#define PS_SHADERMODEL ps_4_0_level_9_3
+#endif
+
 // PortableUI single-pass post-process overlays (SpriteBatch-compatible: pixel shader only).
 // Applies scanlines, dot-matrix grid, vignette and film grain while drawing the UI
 // texture, replacing the shader-free overlay-texture chain in one pass.
@@ -60,6 +67,6 @@ technique PostFx
 {
     pass P0
     {
-        PixelShader = compile ps_3_0 MainPS();
+        PixelShader = compile PS_SHADERMODEL MainPS();
     }
 }

@@ -1,10 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <!-- Multi-target: net10.0 (DesktopGL) + net10.0-android. Clear the singular TargetFramework
-         inherited from Directory.Build.props first, otherwise the SDK sees it set and skips the
-         multi-targeting fan-out (only the net10.0 inner build would run). -->
+    <!-- Multi-target: net10.0 (DesktopGL) + net10.0-windows (WindowsDX, DirectX 11) + net10.0-android.
+         Clear the singular TargetFramework inherited from Directory.Build.props first, otherwise the SDK
+         sees it set and skips the multi-targeting fan-out (only the net10.0 inner build would run). -->
     <TargetFramework></TargetFramework>
-    <TargetFrameworks>net10.0;net10.0-android</TargetFrameworks>
+    <TargetFrameworks>net10.0;net10.0-windows;net10.0-android</TargetFrameworks>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <SupportedOSPlatformVersion Condition="$(TargetFramework.EndsWith('-android'))">21.0</SupportedOSPlatformVersion>
     <PackageId>MonoGame.PortableUI</PackageId>
     <Title>MonoGame.PortableUI</Title>
@@ -24,7 +25,8 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.SourceLink.GitHub" PrivateAssets="all" />
-    <PackageReference Include="MonoGame.Framework.DesktopGL" Condition="!$(TargetFramework.EndsWith('-android'))" />
+    <PackageReference Include="MonoGame.Framework.DesktopGL" Condition="'$(TargetFramework)' == 'net10.0'" />
+    <PackageReference Include="MonoGame.Framework.WindowsDX" Condition="$(TargetFramework.EndsWith('-windows'))" />
     <PackageReference Include="MonoGame.Framework.Android" Condition="$(TargetFramework.EndsWith('-android'))" />
     <!-- Runtime TTF/OTF fonts (FontStashUIFont). Pure managed; in the core until MonoGame's own
          font system (roadmap: 3.8.8) can back UIFont without an extra dependency. -->
@@ -34,8 +36,10 @@
     <None Include="..\..\README.md" Pack="true" PackagePath="\" />
   </ItemGroup>
   <ItemGroup>
-    <!-- Shaders of core visuals (CoreShaders), compiled with mgfxc for OpenGL (DesktopGL and Android). -->
-    <EmbeddedResource Include="Shaders\*.ogl.mgfxo" LogicalName="MonoGame.PortableUI.Shaders.%(Filename)%(Extension)" />
+    <!-- Shaders of core visuals (CoreShaders), compiled with mgfxc (eng/build-effects.ps1) for OpenGL
+         (*.ogl, DesktopGL and Android) and DirectX 11 (*.dx11, WindowsDX); each target embeds its own. -->
+    <EmbeddedResource Include="Shaders\*.ogl.mgfxo" Condition="!$(TargetFramework.EndsWith('-windows'))" LogicalName="MonoGame.PortableUI.Shaders.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Shaders\*.dx11.mgfxo" Condition="$(TargetFramework.EndsWith('-windows'))" LogicalName="MonoGame.PortableUI.Shaders.%(Filename)%(Extension)" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="MonoGame.PortableUI.Benchmarks" />

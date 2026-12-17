@@ -19,7 +19,7 @@ namespace MonoGame.PortableUI.Controls
         Bottom
     }
 
-    /// <summary>What happens when <see cref="ToastService.Show"/> is called with a full queue.</summary>
+    /// <summary>What happens when <see cref="ToastService.Show(string, ToastDuration)"/> is called with a full queue.</summary>
     public enum ToastOverflowPolicy
     {
         /// <summary>Drop the oldest waiting message (newest information wins). Default.</summary>

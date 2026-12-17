@@ -1,3 +1,10 @@
+// OpenGL (DesktopGL, Android) keeps shader model 3; DirectX 11 (WindowsDX) needs model 4 at feature level 9_3, which also loads on a Reach device.
+#if OPENGL
+#define PS_SHADERMODEL ps_3_0
+#else
+#define PS_SHADERMODEL ps_4_0_level_9_3
+#endif
+
 // PortableUI liquid glass (SpriteBatch-compatible: pixel shader only).
 // The sprite is the sharp backdrop, drawn over the element's rect with the matching source
 // rect, so uv runs from UvMin to UvMax across the element. A rounded-rect distance field shapes
@@ -82,6 +89,6 @@ technique LiquidGlass
 {
     pass P0
     {
-        PixelShader = compile ps_3_0 MainPS();
+        PixelShader = compile PS_SHADERMODEL MainPS();
     }
 }

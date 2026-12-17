@@ -1,11 +1,12 @@
 # MonoGame.PortableUI — Agent Guide
 
-A WPF-inspired retained-tree UI library for MonoGame. Core library targets `net10.0;net10.0-android`.
+A WPF-inspired retained-tree UI library for MonoGame. Core library targets `net10.0` (DesktopGL), `net10.0-windows`
+(WindowsDX, DirectX 11) and `net10.0-android`.
 No XAML — trees are built in C#. Known open issues and deferred work live in `docs/audit.md`.
 
 ## Repository layout
 
-- `src/MonoGame.PortableUI` — the library (controls, layout, input, media/brushes, theming core, `FontStashUIFont` runtime fonts via FontStashSharp — in the core until MonoGame's own font system lands). Core visuals with shaders live here too: glass brushes (`Media/Glass`: frosted, acrylic, liquid, shimmer), the backdrop blur they sample (`BackdropRenderer`/`BackdropManager`/`BackdropSource`, default renderer of `ScreenEngine.BackdropRenderer`), `ProgressiveBlur`; shaders `Shaders/*.fx` + `*.ogl.mgfxo`, embedded, loaded by `CoreShaders` (a shader that cannot load is reported once via `Trace`).
+- `src/MonoGame.PortableUI` — the library (controls, layout, input, media/brushes, theming core, `FontStashUIFont` runtime fonts via FontStashSharp — in the core until MonoGame's own font system lands). Core visuals with shaders live here too: glass brushes (`Media/Glass`: frosted, acrylic, liquid, shimmer), the backdrop blur they sample (`BackdropRenderer`/`BackdropManager`/`BackdropSource`, default renderer of `ScreenEngine.BackdropRenderer`), `ProgressiveBlur`; shaders `Shaders/*.fx` + `*.ogl.mgfxo` (OpenGL) + `*.dx11.mgfxo` (DirectX 11, `ps_4_0_level_9_3` via `PS_SHADERMODEL`), each target embedding its own, loaded by `CoreShaders` for the running backend (`CoreShaders.Profile`; a shader that cannot load is reported once via `Trace`). Recompile both with `eng/build-effects.ps1` (Windows) after editing a `.fx`.
   **Decision:** the effects package is for decorative post effects only; core visuals (glass, blur) belong in the core and must never silently degrade because an optional assembly did not load (a referenced package whose types are unused never runs its module initializer).
 - `src/MonoGame.PortableUI.Effects` — optional decorative post effects, NuGet ID `CodeIX.PortableUI.Effects`: concrete
   `PostEffect`s (scanlines, CRT barrel, vignette, film grain, bloom, dot matrix) + `PostProcessManager`, shaders `PostFx`

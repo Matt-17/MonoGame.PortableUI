@@ -7,7 +7,7 @@
 [![License](https://img.shields.io/github/license/Matt-17/MonoGame.PortableUI?v=2)](https://github.com/Matt-17/MonoGame.PortableUI/blob/master/LICENSE.md)
 [![Conderis](https://conderis.com/Matt-17/MonoGame-PortableUI/badge.svg?token=ULP5A9lsv-N6Qv6ut2__mA)](https://conderis.com/Matt-17/MonoGame-PortableUI)
 
-MonoGame.PortableUI is a lightweight code-first UI layer for MonoGame. The modernized package line targets .NET 10 and multi-targets `net10.0` (MonoGame DesktopGL) and `net10.0-android` (MonoGame.Framework.Android) so the same library serves desktop and Android clients.
+MonoGame.PortableUI is a lightweight code-first UI layer for MonoGame. The modernized package line targets .NET 10 and multi-targets `net10.0` (MonoGame DesktopGL), `net10.0-windows` (MonoGame WindowsDX, DirectX 11) and `net10.0-android` (MonoGame.Framework.Android) so the same library serves desktop and Android clients. A game picks the backend through its own target framework: `net10.0` gets DesktopGL, `net10.0-windows` WindowsDX.
 
 This branch removed the legacy PCL, Xamarin/PCL and WindowsDX project set; Android has now been reintroduced on the current MonoGame + .NET Android SDK toolchain (see `samples/MonoGame.PortableUI.Demo.Android`). DesktopGL remains the primary verified demo platform; iOS/other platforms can follow the same multi-targeting pattern.
 
@@ -223,7 +223,7 @@ grid.SelectionChanged += (_, _) => Console.WriteLine(grid.SelectedItem);
 
 ## Projects
 
-- `src/MonoGame.PortableUI` contains the library (multi-targeted `net10.0` + `net10.0-android`).
+- `src/MonoGame.PortableUI` contains the library (multi-targeted `net10.0` + `net10.0-windows` + `net10.0-android`).
 - `samples/MonoGame.PortableUI.Demo` contains the DesktopGL demo and MGCB content.
 - `samples/MonoGame.PortableUI.Demo.Android` contains a minimal Android host (activity + manifest) that runs the same controls on device/emulator. Android hosts must pin the back buffer to the real display size (`PreferredBackBufferWidth/Height` from `Resources.DisplayMetrics`); otherwise MonoGame's density-scaled default back buffer diverges from the GL surface and clips text drawn in content-tight controls (buttons, list rows). See `AndroidDemoGame`.
 - `benchmarks/MonoGame.PortableUI.Benchmarks` contains BenchmarkDotNet layout and visual-tree baselines.

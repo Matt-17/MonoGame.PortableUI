@@ -1,3 +1,10 @@
+// OpenGL (DesktopGL, Android) keeps shader model 3; DirectX 11 (WindowsDX) needs model 4 at feature level 9_3, which also loads on a Reach device.
+#if OPENGL
+#define PS_SHADERMODEL ps_3_0
+#else
+#define PS_SHADERMODEL ps_4_0_level_9_3
+#endif
+
 // PortableUI separable Gaussian blur (SpriteBatch-compatible: pixel shader only).
 // Direction carries the per-tap UV step: (1/width, 0) * spread for the horizontal
 // pass, (0, 1/height) * spread for the vertical pass.
@@ -26,6 +33,6 @@ technique Blur
 {
     pass P0
     {
-        PixelShader = compile ps_3_0 MainPS();
+        PixelShader = compile PS_SHADERMODEL MainPS();
     }
 }
