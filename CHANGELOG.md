@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.4.0-alpha.11
+
+DirectX: a `net10.0-windows` target on MonoGame WindowsDX, with every shader compiled for both backends. New: the `QrCode` control, controls drawn into a PNG off screen (`ScreenEngine.RenderToPng`), toasts with any content, any content in `SegmentedControl` options, and scroll positions that survive rebuilds without a key. Android: content can be scrolled above the on-screen keyboard and back reaches the app after the keyboard closed.
+
 - **WindowsDX (DirectX 11) target `net10.0-windows`:** the core, effects and themes packages now also build against `MonoGame.Framework.WindowsDX`, so a game on DirectX can use PortableUI (an app targeting `net10.0-windows` gets it; `net10.0` stays DesktopGL). Every shader ships compiled for both backends (`*.ogl.mgfxo`, `*.dx11.mgfxo`, shader model `ps_4_0_level_9_3`, which loads on Reach and HiDef devices) and the one of the running backend is loaded (`CoreShaders.Profile`). `eng/build-effects.ps1` compiles both. Fast clicks between two polls are only counted on DesktopGL (SDL); WindowsDX polls.
 - **Fix: ambiguous cref in `ToastOverflowPolicy`** broke the build with warnings as errors.
 
