@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.4.0-alpha.14
+
+Every line shows in every layout scale now. Borders, rules, tracks and the frames that brushes draw are at least one device pixel wide and closed on all four sides, rows no longer cover the frame of their list, and focus rings, hovered and disabled looks follow the shape of the control.
+
 - **Fix: borders and lines are at least one device pixel wide, whatever the layout scale.** At a `LayoutScale` below 1 a border of 1 dp is thinner than a pixel and was cut to nothing: of a rounded border only the corners showed, square borders, rules of 1 dp, check box outlines and the tracks of sliders and progress bars were gone. Widths are rounded to whole pixels now, half a pixel up, on straight edges and corners alike (1 dp is 1 px at 0.667, 2 px at 1.5, 3 px at 2.75), as `UseLayoutRounding` alone did before. Between whole scales borders can get a pixel wider by this.
 - **Fix: a border ends where its control ends.** At scales such as 1.25 or 1.5 the right and the bottom edge of a rounded border lay a pixel inside.
 - **Fix: a border stays complete while it fades or moves.** With a transition for `BorderBrush` it was gone at small scales, without a corner radius (or with one that rounds to 0) at every scale. In motion the inner half of its soft edge was cut off.
