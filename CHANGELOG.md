@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.4.0-alpha.15
+
+Popups no longer outlive what they belong to, the passing pointer leaves the caret where it is, and labels wrap only where there is no room.
+
 - **Fix: the tooltip of a control closes when the control is taken out of the tree.** It stayed on the screen, for example when a key changed the page while the pointer rested on a button of the old one, until another tooltip or a menu opened.
 - **Fix: a tooltip or a menu that is closing does not stay on a covered screen.** A screen under another one is frozen, and so was the fading of its popups: the tooltip of the button that opened a dialog, or the menu whose item did, stood beside the dialog until it was closed. They are gone at once now, and `ContextMenu.Closed` is raised then.
 - **Fix: with `FocusFollowsPointer` the pointer no longer focuses a `TextBox` by passing over it.** It took the caret out of the field being typed in, and opened an on-screen keyboard. A text box is focused by a click, a tap or a key; buttons and other controls follow the pointer as before.
