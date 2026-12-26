@@ -368,9 +368,9 @@ namespace MonoGame.PortableUI.Controls
                 return Size.Empty;
 
             EnsureItemButtons();
-            var contentSize = _itemsPanel.Measure();
-            var width = Width.IsFixed() ? Width : contentSize.Width;
-            var height = Height.IsFixed() ? Height : contentSize.Height;
+            var framed = AddFrame(_itemsPanel.Measure());
+            var width = Width.IsFixed() ? Width : framed.Width;
+            var height = Height.IsFixed() ? Height : framed.Height;
             return ApplyConstraints(new Size(width, height)) + Margin;
         }
 
@@ -385,22 +385,8 @@ namespace MonoGame.PortableUI.Controls
             EnsureItemButtons();
             SelectedIndex = ClampIndex(SelectedIndex);
             base.UpdateLayout(rect);
-            // Keep the frame visible: items sit inside the themed border instead of covering it.
-            // Keep rows inside the border and inside any frame the background brush draws itself.
-            var brushInset = BackgroundBrush?.ContentInset ?? default;
-            var inner = BoundingRect - Margin - BorderThickness - brushInset;
-            // Snap the row area to the pixels the frame leaves free. The GPU fills a pixel when its
-            // centre lies inside a shape, so on half-pixel positions an edge belongs to the pixel
-            // at round-half-down: outward rounding let rows paint over the frame's bottom/right
-            // line, inward rounding left an empty pixel row under the top/left line.
-            if (!BorderThickness.Equals(default(Thickness)) || !brushInset.Equals(default(Thickness)))
-            {
-                static float Snap(float value) => MathF.Ceiling(value - 0.5f);
-                var left = Snap(inner.Left);
-                var top = Snap(inner.Top);
-                inner = new Rect(left, top, Math.Max(0, Snap(inner.Right) - left), Math.Max(0, Snap(inner.Bottom) - top));
-            }
-            _scrollViewer.UpdateLayout(inner);
+            // Rows neither cover the frame nor leave a gap to it.
+            _scrollViewer.UpdateLayout(GetRectInsideFrame());
             GlideMovedRows();
         }
 

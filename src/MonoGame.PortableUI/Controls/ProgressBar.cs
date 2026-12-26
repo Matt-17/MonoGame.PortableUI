@@ -100,7 +100,7 @@ namespace MonoGame.PortableUI.Controls
             rect = base.ChromeRect(rect);
             if (TrackHeight is not { } track)
                 return rect;
-            var height = Math.Min(rect.Height, ToRender(track));
+            var height = Math.Min(rect.Height, DevicePixels.AtLeastOne(ToRender(track)));
             return new Rect(rect.Left, rect.Top + (rect.Height - height) / 2, rect.Width, height);
         }
 
@@ -136,12 +136,7 @@ namespace MonoGame.PortableUI.Controls
         /// <summary>Draws the fill with the control's corner radius (the base already rounds the
         /// background); the renderer clamps the radius to the partial fill's size.</summary>
         private void DrawFill(SpriteBatch spriteBatch, Rect fillRect)
-        {
-            if (CornerRadius.IsEmpty)
-                FillBrush.Draw(spriteBatch, fillRect, RenderOpacity);
-            else
-                FillBrush.Draw(spriteBatch, new BrushContext(fillRect, CornerRadius, RenderOpacity, spriteBatch.GraphicsDevice));
-        }
+            => FillPart(spriteBatch, FillBrush, fillRect, ToRender(CornerRadius), RenderOpacity);
 
         private void DrawIndeterminate(SpriteBatch spriteBatch, Rect rect)
         {

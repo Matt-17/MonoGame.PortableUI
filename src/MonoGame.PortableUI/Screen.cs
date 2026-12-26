@@ -1827,7 +1827,13 @@ namespace MonoGame.PortableUI
             public RenderContext ForControl(Control control)
             {
                 var transform = control.GetRenderTransform() * _transform;
-                var renderRect = TransformRect(control.ClippingRect, transform);
+                // The rest pose of a deformed control renders still; the mesh carries the motion.
+                var moving = Moving || (control.IsInMotion && !control.RenderTransformSuppressed);
+                var layoutRect = control.ClippingRect;
+                var renderRect = TransformRect(layoutRect, transform);
+                renderRect = moving
+                    ? DevicePixels.KeepVisible(renderRect, layoutRect.Width * RestScale.X, layoutRect.Height * RestScale.Y)
+                    : DevicePixels.KeepVisible(renderRect, renderRect.Width, renderRect.Height);
                 // Drop shadows, the focus ring and ink (text outlines, glows) render outside the
                 // control's bounds; widen the scissor so they survive.
                 var overflow = VisualOverflow(control);
@@ -1836,8 +1842,6 @@ namespace MonoGame.PortableUI
                 var scissorSource = HasOverflow(overflow)
                     ? renderRect + new Thickness(overflow.Left * overflowScale, overflow.Top * overflowScale, overflow.Right * overflowScale, overflow.Bottom * overflowScale)
                     : renderRect;
-                // The rest pose of a deformed control renders still; the mesh carries the motion.
-                var moving = Moving || (control.IsInMotion && !control.RenderTransformSuppressed);
                 // In motion, edges are drawn anti-aliased at fractional positions: their soft last pixel
                 // reaches up to one pixel past the box and must not be cut off (it would pop in and out).
                 if (moving)

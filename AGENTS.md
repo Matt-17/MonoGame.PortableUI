@@ -33,7 +33,8 @@ dotnet run --project benchmarks/MonoGame.PortableUI.Benchmarks -c Release -- --f
 - Building the `.slnx` includes `net10.0-android` inner builds and needs `dotnet workload install android`.
   **Prefer targeting individual projects** when iterating on desktop.
 - Demo flags: `--theme <id>`, `--screenshot <dir>` (renders every theme to PNG and exits — the primary
-  visual-verification loop), `--screenshot-screen <tab>`, `--benchmark-navigation out.csv` (frame times while never-seen pages slide in), `--benchmark-scale out.csv` (a shadowed solid/gradient/glass card scaling); env var `PORTABLEUI_DEMO_THEME`.
+  visual-verification loop), `--screenshot-screen <tab>`, `--layout-scale 0.667` and `--layout-rounding` (the same pictures at another
+  render scale or in whole layout pixels: after touching drawing code look at one below 1, at 1.5 and at 2.75), `--benchmark-navigation out.csv` (frame times while never-seen pages slide in), `--benchmark-scale out.csv` (a shadowed solid/gradient/glass card scaling); env var `PORTABLEUI_DEMO_THEME`.
 - Conventions: `Nullable=enable`, `ImplicitUsings=disable` (write full `using`s), central package versions
   (`Directory.Packages.props`), warnings-as-errors only on CI (`CI=true`).
 
@@ -77,6 +78,13 @@ Translucent rounded fills use a 9-slice of a per-radius mask (`RoundedRectRender
 per-size texture; rounded gradients (`StretchedCorners`) compute only the corners at element pixels and stretch 64 texels
 between them. Offscreen passes: backdrop blur (glass brushes) and post-FX (CRT/scanline/etc.) via the
 effects package's renderers (UI and island targets rented from `RenderTargetPool`), and the letter-box scale target. Render targets are pooled (`RenderTargetHelper`) and recreated on device reset.
+
+**Whole pixels at rest:** the conversion `Rect` → `Rectangle` cuts position and size each, so a line handed to `SpriteBatch` as it is
+vanishes below scale 1. `Common/DevicePixels` holds the rules instead: widths of borders and lines go through `Control.ToRenderStroke`
+(half up, at least 1 px), the height of a track through `DevicePixels.AtLeastOne`. A fill covers `DevicePixels.Snap(rect)`; a square border and a
+brush with a frame of its own (`Brush.ReachesEdges`) cover `SnapEdges(rect)`, which can be a pixel more; `Control.SnapFace` knows which.
+Draw a part of a control with `FillPart` and a look on top of it with `GetOverlayContext` + `DrawOverlay`, so the brush gets the scaled radius and the
+scale. Containers arrange their content in `GetRectInsideFrame()` and add `AddFrame()` to their natural size.
 
 **Render on demand:** `ScreenEngineOptions.RenderMode = OnDemand` (the Android demo uses it) draws only
 when a frame was requested and otherwise calls `Game.SuppressDraw()` and sleeps out

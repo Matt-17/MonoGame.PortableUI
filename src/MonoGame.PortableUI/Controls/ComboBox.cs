@@ -237,9 +237,8 @@ namespace MonoGame.PortableUI.Controls
             var listBox = CreateDropDownListBox();
             listBox.ItemInvoked += DropDownItemInvoked;
 
-            var targetHeight = Math.Max(0, Math.Min(DropDownMaxHeight, Items.Count * ItemHeight));
             listBox.Width = (BoundingRect - Margin).Width;
-            listBox.Height = targetHeight;
+            listBox.MaxHeight = Math.Max(0, DropDownMaxHeight);
 
             var bounds = BoundingRect - Margin;
             // Dropdown opens below the box, or above it when there is no room below.

@@ -11,19 +11,22 @@ namespace MonoGame.PortableUI.Media
     {
         public static void Draw(SpriteBatch spriteBatch, Rect rect, Thickness thickness, Brush brush, float opacity = 1f)
         {
-            if (thickness.Top > 0)
-                brush.Draw(spriteBatch, new Rect(rect.Left, rect.Top, rect.Width, thickness.Top), opacity);
-            if (thickness.Left > 0)
-                brush.Draw(spriteBatch, new Rect(rect.Left, rect.Top, thickness.Left, rect.Height), opacity);
-            if (thickness.Right > 0)
-                brush.Draw(spriteBatch, new Rect(rect.Right - thickness.Right, rect.Top, thickness.Right, rect.Height), opacity);
-            if (thickness.Bottom > 0)
-                brush.Draw(spriteBatch, new Rect(rect.Left, rect.Bottom - thickness.Bottom, rect.Width, thickness.Bottom), opacity);
+            var edges = BorderEdges.Of(DevicePixels.SnapEdges(rect), default, thickness);
+            DrawEdge(spriteBatch, edges.Top, brush, opacity);
+            DrawEdge(spriteBatch, edges.Left, brush, opacity);
+            DrawEdge(spriteBatch, edges.Right, brush, opacity);
+            DrawEdge(spriteBatch, edges.Bottom, brush, opacity);
         }
 
         public static void Draw(SpriteBatch spriteBatch, Rect rect, float width, Brush brush, float opacity = 1f)
         {
             Draw(spriteBatch, rect, new Thickness(width), brush, opacity);
+        }
+
+        private static void DrawEdge(SpriteBatch spriteBatch, Rect edge, Brush brush, float opacity)
+        {
+            if (edge.Width > 0 && edge.Height > 0)
+                brush.Draw(spriteBatch, edge, opacity);
         }
     }
 }

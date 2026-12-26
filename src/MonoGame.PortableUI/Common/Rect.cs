@@ -138,7 +138,7 @@ namespace MonoGame.PortableUI.Common
 
         // Truncates like (int), except values within float noise of a whole number (448.9999 from
         // rounded layout times a scale) count as that number instead of losing a pixel.
-        private static int Whole(float value)
+        internal static int Whole(float value)
         {
             var rounded = MathF.Round(value);
             return MathF.Abs(value - rounded) < 0.001f ? (int)rounded : (int)value;

@@ -375,8 +375,9 @@ namespace MonoGame.PortableUI.Controls
             var naturalWidth = 0f;
             foreach (var column in Columns)
                 naturalWidth += NaturalColumnWidth(column);
-            var width = Width.IsFixed() ? Width : naturalWidth;
-            var height = Height.IsFixed() ? Height : headerRows + Items.Count * EffectiveRowHeight;
+            var framed = AddFrame(new Size(naturalWidth, headerRows + Items.Count * EffectiveRowHeight));
+            var width = Width.IsFixed() ? Width : framed.Width;
+            var height = Height.IsFixed() ? Height : framed.Height;
             return ApplyConstraints(new Size(width, height)) + Margin;
         }
 
@@ -392,7 +393,7 @@ namespace MonoGame.PortableUI.Controls
             SyncSelectionToItems();
             base.UpdateLayout(rect);
 
-            var content = BoundingRect - Margin - BorderThickness;
+            var content = GetRectInsideFrame();
             ResolveColumnWidths(content.Width);
 
             var totalColumns = TotalColumnsWidth;

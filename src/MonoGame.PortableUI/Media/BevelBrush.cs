@@ -44,6 +44,10 @@ namespace MonoGame.PortableUI.Media
 
         public override Thickness ContentInset => new Thickness(_singleLine ? 1 : 2);
 
+        internal override Thickness ContentInsetInPixels(float scale) => new Thickness(DevicePixels.Round(scale) * (_singleLine ? 1 : 2));
+
+        internal override bool ReachesEdges => true;
+
         public BevelBrush AsSunken()
         {
             return _singleLine
@@ -71,10 +75,11 @@ namespace MonoGame.PortableUI.Media
 
         private void Draw(SpriteBatch spriteBatch, Rect rect, float opacity, float scale)
         {
+            rect = DevicePixels.SnapEdges(rect);
             if (rect.Width <= 0 || rect.Height <= 0)
                 return;
             // Bevel lines are one layout pixel: whole render pixels under LayoutScale/HiDPI.
-            var line = MathF.Max(1, MathF.Round(scale));
+            var line = DevicePixels.Round(scale);
 
             var face = ApplyOpacity(Face, opacity);
             var topLeftOuter = ApplyOpacity(Sunken ? OuterDark : OuterLight, opacity);

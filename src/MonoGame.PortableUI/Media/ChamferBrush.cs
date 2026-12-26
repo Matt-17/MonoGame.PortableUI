@@ -51,6 +51,8 @@ namespace MonoGame.PortableUI.Media
 
         public override Thickness ContentInset => new Thickness(BorderThickness);
 
+        internal override bool ReachesEdges => true;
+
         /// <summary>Accent bar color drawn along the left edge inside the frame; null = none.</summary>
         public Color? Accent { get; init; }
 
@@ -65,10 +67,11 @@ namespace MonoGame.PortableUI.Media
 
         private void Draw(SpriteBatch spriteBatch, Rect rect, float opacity, float scale)
         {
+            rect = DevicePixels.SnapEdges(rect);
             if (rect.Width <= 0 || rect.Height <= 0)
                 return;
             var chamfer = MathF.Min(MathF.Round(Chamfer * scale), MathF.Min(rect.Width, rect.Height) / 2);
-            var border = BorderThickness > 0 ? MathF.Max(1, MathF.Round(BorderThickness * scale)) : 0;
+            var border = DevicePixels.Round(BorderThickness * scale);
             if (border > 0 && Border.A > 0)
             {
                 FillShape(spriteBatch, rect, chamfer, ApplyOpacity(Border, opacity), ApplyOpacity(Border, opacity));
@@ -95,7 +98,7 @@ namespace MonoGame.PortableUI.Media
         /// <summary>Fills this brush's outline with one color (hover/pressed overlays that must keep the cut corners).</summary>
         public void DrawShape(SpriteBatch spriteBatch, in BrushContext context, Color color)
         {
-            var rect = context.Rect;
+            var rect = DevicePixels.SnapEdges(context.Rect);
             if (rect.Width <= 0 || rect.Height <= 0)
                 return;
             var chamfer = MathF.Min(MathF.Round(Chamfer * context.Scale), MathF.Min(rect.Width, rect.Height) / 2);

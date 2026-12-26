@@ -1269,6 +1269,26 @@ namespace MonoGame.PortableUI.Controls
             => RenderScale == Vector2.One ? thickness
                : new Thickness(thickness.Left * RenderScale.X, thickness.Top * RenderScale.Y, thickness.Right * RenderScale.X, thickness.Bottom * RenderScale.Y);
 
+        /// <summary>
+        ///     Border widths in render space: whole pixels, at least one (1 dp is 1 px at a layout scale of 0.667 and 3 px
+        ///     at 2.75). A scale animation scales what shows at rest, so no edge jumps when it ends.
+        /// </summary>
+        private protected Thickness ToRenderStroke(Thickness thickness)
+        {
+            var rest = DrawnInMotion ? RestRenderScale : RenderScale;
+            var motion = MotionScale;
+            return new Thickness(
+                DevicePixels.Round(thickness.Left * rest.X) * motion.X, DevicePixels.Round(thickness.Top * rest.Y) * motion.Y,
+                DevicePixels.Round(thickness.Right * rest.X) * motion.X, DevicePixels.Round(thickness.Bottom * rest.Y) * motion.Y);
+        }
+
+        /// <summary>A uniform border width in render space, see <see cref="ToRenderStroke(Thickness)"/>.</summary>
+        private protected float ToRenderStroke(float width) => DevicePixels.Round(width * RestScaleOfStrokes) * MotionOfStrokes;
+
+        private float RestScaleOfStrokes => DrawnInMotion ? Math.Min(RestRenderScale.X, RestRenderScale.Y) : Math.Min(RenderScale.X, RenderScale.Y);
+
+        private float MotionOfStrokes => Math.Min(MotionScale.X, MotionScale.Y);
+
         protected CornerRadius ToRender(CornerRadius radius)
         {
             if (RenderScale == Vector2.One || radius.IsEmpty)
@@ -1292,10 +1312,7 @@ namespace MonoGame.PortableUI.Controls
             // inset); hit testing and layout keep the full rectangle.
             rect = ChromeRect(rect);
             var radius = ToRender(CornerRadius);
-            var border = ToRender(BorderThickness);
-            // Rounded layout draws strokes in whole pixels too (a 1 dp border at density 2.75 is 3 px).
-            if (LayoutRoundingScale > 0)
-                border = new Thickness(WholePixels(border.Left), WholePixels(border.Top), WholePixels(border.Right), WholePixels(border.Bottom));
+            var border = ToRenderStroke(BorderThickness);
             var scale = Math.Min(RenderScale.X, RenderScale.Y);
             var motion = MotionScale;
 
@@ -1315,12 +1332,12 @@ namespace MonoGame.PortableUI.Controls
 
             if (backgroundFading)
             {
-                var context = new BrushContext(rect, radius, RenderOpacity, spriteBatch.GraphicsDevice, (float)ScreenSystem.TotalTime.TotalSeconds, null, ToRender(1f)) { MotionScale = motion };
+                var context = GetBrushContext(rect, radius, spriteBatch.GraphicsDevice);
                 _backgroundFade!.Draw(spriteBatch, in context);
             }
             else if (background != null)
             {
-                var context = new BrushContext(rect, radius, RenderOpacity, spriteBatch.GraphicsDevice, (float)ScreenSystem.TotalTime.TotalSeconds, null, ToRender(1f)) { MotionScale = motion };
+                var context = GetBrushContext(rect, radius, spriteBatch.GraphicsDevice);
                 background.Draw(spriteBatch, in context);
             }
 
@@ -1431,13 +1448,50 @@ namespace MonoGame.PortableUI.Controls
 
             if (!IsEnabled && DisabledOverlayBrush is { } disabledOverlay)
             {
-                // Carry the corner radius so the dim overlay follows the control's rounded shape;
-                // the plain (rect, opacity) overload draws a square that spills past the corners.
-                var context = new BrushContext(rect, CornerRadius, RenderOpacity, spriteBatch.GraphicsDevice, (float)ScreenSystem.TotalTime.TotalSeconds, null, ToRender(1f));
-                disabledOverlay.Draw(spriteBatch, in context);
+                var context = GetOverlayContext(rect, spriteBatch.GraphicsDevice);
+                DrawOverlay(spriteBatch, disabledOverlay, in context);
             }
         }
 
+        /// <summary>The shape of the control as it shows, for a look on top of it (hover, pressed, disabled).</summary>
+        internal BrushContext GetOverlayContext(Rect rect, GraphicsDevice device)
+        {
+            rect = ChromeRect(rect);
+            return GetBrushContext(DrawsSubpixel ? rect : SnapFace(rect), ToRender(CornerRadius), device);
+        }
+
+        private protected void DrawOverlay(SpriteBatch spriteBatch, Brush brush, in BrushContext context)
+        {
+            // Cut-corner faces: the overlay takes the same shape instead of refilling the corners.
+            if (BackgroundBrush is ChamferBrush chamfer && brush is SolidColorBrush solid)
+            {
+                chamfer.DrawShape(spriteBatch, in context, solid.Color);
+                return;
+            }
+
+            // Backdrop brushes (frosted glass/acrylic) draw square; on rounded buttons that reads
+            // as the button losing its corners — use their solid stand-in with the proper radius.
+            if (!context.Radius.IsEmpty && brush.RoundedFallbackColor is { } fallback)
+            {
+                RoundedRectRenderer.DrawSolid(spriteBatch, context.Rect, context.Radius, Media.Brush.ApplyOpacity(fallback, RenderOpacity));
+                return;
+            }
+
+            brush.Draw(spriteBatch, in context);
+        }
+
+        private BrushContext GetBrushContext(Rect rect, CornerRadius radius, GraphicsDevice device)
+            => new BrushContext(rect, radius, RenderOpacity, device, (float)ScreenSystem.TotalTime.TotalSeconds, null, ToRender(1f)) { MotionScale = MotionScale };
+
+        /// <summary>
+        ///     Fills a part of the control (a track, a thumb, a row), all in render space. The brush learns the pixels per
+        ///     layout unit, so the lines it draws itself are as wide as those of the chrome.
+        /// </summary>
+        private protected void FillPart(SpriteBatch spriteBatch, Brush brush, Rect rect, CornerRadius radius, float opacity)
+        {
+            if (rect.Width > 0 && rect.Height > 0)
+                brush.Draw(spriteBatch, new BrushContext(rect, radius, opacity, spriteBatch.GraphicsDevice, 0, null, ToRender(1f)));
+        }
 
         public virtual void UpdateLayout(Rect rect)
         {
@@ -1455,13 +1509,13 @@ namespace MonoGame.PortableUI.Controls
             var measuredSize = Measure();
             var offset = rect.Offset;
 
+            var scale = LayoutRoundingScale;
             BoundingRect = GetRectForAlignment(rect, measuredSize, offset);
-            ClippingRect = BoundingRect - Margin;
-            if (LayoutRoundingScale is > 0 and var scale)
-            {
+            if (scale > 0)
                 BoundingRect = RoundToPixels(BoundingRect, scale);
+            ClippingRect = BoundingRect - Margin;
+            if (scale > 0)
                 ClippingRect = RoundToPixels(ClippingRect, scale);
-            }
             if (LayoutTransitionsInUse)
                 TrackLayoutMove();
         }
@@ -1470,14 +1524,21 @@ namespace MonoGame.PortableUI.Controls
         private float LayoutRoundingScale
             => (Screen?.ScreenEngine ?? ScreenEngine.Instance) is { Options.UseLayoutRounding: true } engine ? engine.RenderScale : 0;
 
-        // A render-space stroke rounded half up to whole pixels; a visible stroke stays at least 1 px.
-        private static float WholePixels(float stroke) => stroke <= 0 ? 0 : Math.Max(1, MathF.Floor(stroke + 0.5f));
-
         // Whole device pixels (layout units in, layout units out); NaN and infinity pass through.
         private static float RoundToPixels(float value, float scale)
-            => value.IsFixed() ? MathF.Round(value * scale) / scale : value;
+            => value.IsFixed() ? DevicePixels.Nearest(value * scale) / scale : value;
 
-        // Rounds the edges, so neighbours sharing an edge keep sharing it.
+        // A measured size. The content is rounded without its margins, so it has as many pixels with one margin as with
+        // another, a visible one at least one. The margins are what UpdateLayout makes of them when it rounds the edges.
+        private static float RoundToPixels(float size, float before, float after, float scale)
+        {
+            var content = (size - before - after) * scale;
+            return size.IsFixed() && content > 0
+                ? RoundToPixels(before, scale) + DevicePixels.Round(content) / scale - RoundToPixels(-after, scale)
+                : RoundToPixels(size, scale);
+        }
+
+        // Rounds the edges, so neighbours sharing an edge keep sharing it. What is visible keeps at least one pixel.
         private static Rect RoundToPixels(Rect rect, float scale)
         {
             if (rect.Width <= 0 && rect.Height <= 0)
@@ -1485,8 +1546,8 @@ namespace MonoGame.PortableUI.Controls
             var left = RoundToPixels(rect.Left, scale);
             var top = RoundToPixels(rect.Top, scale);
             return new Rect(left, top,
-                Math.Max(0, RoundToPixels(rect.Right, scale) - left),
-                Math.Max(0, RoundToPixels(rect.Bottom, scale) - top));
+                Math.Max(DevicePixels.IsThin(rect.Width * scale) ? 1 / scale : 0, RoundToPixels(rect.Right, scale) - left),
+                Math.Max(DevicePixels.IsThin(rect.Height * scale) ? 1 / scale : 0, RoundToPixels(rect.Bottom, scale) - top));
         }
 
         /// <summary>Moves an already arranged subtree by <paramref name="delta"/> without re-running
@@ -1504,6 +1565,51 @@ namespace MonoGame.PortableUI.Controls
             var count = VisualChildCount;
             for (var i = 0; i < count; i++)
                 GetVisualChild(i).OffsetArrangement(delta);
+        }
+
+        /// <summary>
+        ///     The space for content that fills the control up to its frame (the rows of a list), in layout units: behind the
+        ///     border and the lines the background brush draws, both as wide as they are in pixels. Inset by their layout
+        ///     widths, rows cover a line of 1 dp at a layout scale of 0.667, and half of one on half pixels.
+        /// </summary>
+        private protected Rect GetRectInsideFrame()
+        {
+            var rect = BoundingRect - Margin;
+            var scale = PixelsPerUnit;
+            var frame = FrameInPixels(scale);
+            if (!HasBorder(frame))
+                return rect;
+
+            var pixels = SnapFace(new Rect(rect.Left * scale, rect.Top * scale, rect.Width * scale, rect.Height * scale));
+            return new Rect((pixels.Left + frame.Left) / scale, (pixels.Top + frame.Top) / scale,
+                Math.Max(0, pixels.Width - frame.Horizontal) / scale, Math.Max(0, pixels.Height - frame.Vertical) / scale);
+        }
+
+        /// <summary>The size of a control that shows all of its content inside its frame, see <see cref="GetRectInsideFrame"/>.</summary>
+        private protected Size AddFrame(Size content)
+        {
+            var scale = PixelsPerUnit;
+            var frame = FrameInPixels(scale);
+            return HasBorder(frame)
+                ? new Size((DevicePixels.Ceiling(content.Width * scale) + frame.Horizontal) / scale, (DevicePixels.Ceiling(content.Height * scale) + frame.Vertical) / scale)
+                : content;
+        }
+
+        /// <summary>The pixels the control is drawn at: up to its edges with a square border or a brush that draws a frame,
+        /// everything else is cut like a fill.</summary>
+        internal Rect SnapFace(Rect pixels)
+            => HasBorder(BorderThickness) && CornerRadius.IsEmpty || BackgroundBrush is { ReachesEdges: true }
+                ? DevicePixels.SnapEdges(pixels) : DevicePixels.Snap(pixels);
+
+        private float PixelsPerUnit => Screen?.ScreenEngine is { RenderScale: > 0 } engine ? engine.RenderScale : 1;
+
+        private Thickness FrameInPixels(float scale)
+        {
+            var border = BorderThickness;
+            var lines = BackgroundBrush?.ContentInsetInPixels(scale) ?? default;
+            return new Thickness(
+                DevicePixels.Round(border.Left * scale) + lines.Left, DevicePixels.Round(border.Top * scale) + lines.Top,
+                DevicePixels.Round(border.Right * scale) + lines.Right, DevicePixels.Round(border.Bottom * scale) + lines.Bottom);
         }
 
         protected Rect GetRectForAlignment(Rect rect, Size measuredSize, PointF offset)
@@ -1560,7 +1666,7 @@ namespace MonoGame.PortableUI.Controls
 
             var size = MeasureLayout();
             if (LayoutRoundingScale is > 0 and var scale)
-                size = new Size(RoundToPixels(size.Width, scale), RoundToPixels(size.Height, scale));
+                size = new Size(RoundToPixels(size.Width, Margin.Left, Margin.Right, scale), RoundToPixels(size.Height, Margin.Top, Margin.Bottom, scale));
             _desiredSize = size;
             _desiredSizePass = _layoutPassId;
             return size;
@@ -2148,12 +2254,17 @@ namespace MonoGame.PortableUI.Controls
         private void DrawFocusVisual(SpriteBatch spriteBatch, Rect rect, float width, Brush brush, FocusVisualKind kind, float opacity)
         {
             // Layout lengths in render space (LayoutScale); the plain ring sits a small gap outside
-            // the control so it reads as focus rather than as a heavier border.
-            width = Math.Max(1, ToRender(width));
+            // the control so it reads as focus rather than as a heavier border. Whole pixels close the ring and keep
+            // it equally far away on every side. They are cut, not rounded: the thin ring must not grow into its gap.
+            float Line(float length) => DevicePixels.Cut(length * RestScaleOfStrokes) * MotionOfStrokes;
             var radius = ToRender(CornerRadius);
+            if (!DrawsSubpixel)
+                rect = SnapFace(rect);
+            var line = Line(width);
             if (kind == FocusVisualKind.Rectangle)
             {
-                var gap = ToRender(2);
+                const float distance = 2;
+                var gap = width < distance ? line + ToRenderStroke(distance - width) : Line(distance);
                 rect += new Thickness(gap);
                 if (!radius.IsEmpty)
                     radius = new CornerRadius(radius.TopLeft + gap, radius.TopRight + gap, radius.BottomRight + gap, radius.BottomLeft + gap);
@@ -2166,16 +2277,16 @@ namespace MonoGame.PortableUI.Controls
                 {
                     case FocusVisualKind.Glow:
                         var glowRadius = new CornerRadius(
-                            radius.TopLeft + width, radius.TopRight + width,
-                            radius.BottomRight + width, radius.BottomLeft + width);
-                        RoundedRectRenderer.DrawBorder(spriteBatch, rect + new Thickness(width), glowRadius, new Thickness(width * 3), Media.Brush.ApplyOpacity(solidBrush.Color, opacity * 0.28f));
-                        RoundedRectRenderer.DrawBorder(spriteBatch, rect, radius, new Thickness(width), color);
+                            radius.TopLeft + line, radius.TopRight + line,
+                            radius.BottomRight + line, radius.BottomLeft + line);
+                        RoundedRectRenderer.DrawBorder(spriteBatch, rect + new Thickness(line), glowRadius, new Thickness(Line(width * 3)), Media.Brush.ApplyOpacity(solidBrush.Color, opacity * 0.28f));
+                        RoundedRectRenderer.DrawBorder(spriteBatch, rect, radius, new Thickness(line), color);
                         break;
                     case FocusVisualKind.Thick:
-                        RoundedRectRenderer.DrawBorder(spriteBatch, rect, radius, new Thickness(width * 2), color);
+                        RoundedRectRenderer.DrawBorder(spriteBatch, rect, radius, new Thickness(Line(width * 2)), color);
                         break;
                     default:
-                        RoundedRectRenderer.DrawBorder(spriteBatch, rect, radius, new Thickness(width), color);
+                        RoundedRectRenderer.DrawBorder(spriteBatch, rect, radius, new Thickness(line), color);
                         break;
                 }
 
@@ -2185,17 +2296,17 @@ namespace MonoGame.PortableUI.Controls
             switch (kind)
             {
                 case FocusVisualKind.Dotted:
-                    DrawDottedBorder(spriteBatch, rect, width, brush, opacity);
+                    DrawDottedBorder(spriteBatch, rect, line, brush, opacity);
                     break;
                 case FocusVisualKind.Glow:
-                    DrawBorder(spriteBatch, rect + new Thickness(width), width * 3, brush, opacity * 0.28f);
-                    DrawBorder(spriteBatch, rect, width, brush, opacity);
+                    DrawBorder(spriteBatch, rect + new Thickness(line), Line(width * 3), brush, opacity * 0.28f);
+                    DrawBorder(spriteBatch, rect, line, brush, opacity);
                     break;
                 case FocusVisualKind.Thick:
-                    DrawBorder(spriteBatch, rect, width * 2, brush, opacity);
+                    DrawBorder(spriteBatch, rect, Line(width * 2), brush, opacity);
                     break;
                 default:
-                    DrawBorder(spriteBatch, rect, width, brush, opacity);
+                    DrawBorder(spriteBatch, rect, line, brush, opacity);
                     break;
             }
         }

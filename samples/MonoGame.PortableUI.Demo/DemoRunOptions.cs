@@ -14,6 +14,9 @@ namespace MonoGame.PortableUI.Demo
         /// <summary>--layout-scale 2: screenshots rendered at 2x pixels for the same layout (HiDPI check).</summary>
         public float LayoutScale { get; init; } = 1f;
 
+        /// <summary>--layout-rounding: screenshots laid out in whole pixels (<see cref="ScreenEngineOptions.UseLayoutRounding"/>).</summary>
+        public bool LayoutRounding { get; init; }
+
         /// <summary>--screenshot-themes win95,luna: only render these theme ids.</summary>
         public string[]? ScreenshotThemes { get; init; }
 
@@ -82,6 +85,7 @@ namespace MonoGame.PortableUI.Demo
                 SoundTest = args != null && Array.IndexOf(args, "--sound-test") >= 0,
                 Mute = args != null && Array.IndexOf(args, "--mute") >= 0,
                 SpriteFonts = args != null && Array.IndexOf(args, "--sprite-fonts") >= 0,
+                LayoutRounding = args != null && Array.IndexOf(args, "--layout-rounding") >= 0,
                 SurfaceCount = int.TryParse(TryParseValue(args, "--surface-count"), out var surfaceCount) && surfaceCount > 0 ? surfaceCount : 100,
                 ScreenshotTabs = int.TryParse(TryParseValue(args, "--screenshot-tabs"), out var tabs) ? tabs : 0,
                 ScreenshotCursor = ParsePoint(TryParseValue(args, "--screenshot-cursor")),

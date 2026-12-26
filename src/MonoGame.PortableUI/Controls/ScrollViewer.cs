@@ -1144,8 +1144,8 @@ namespace MonoGame.PortableUI.Controls
             Rect ToRender(Rect r) => new Rect(
                 renderRect.Left + (r.Left - layout.Left) * scaleX,
                 renderRect.Top + (r.Top - layout.Top) * scaleY,
-                r.Width * scaleX,
-                r.Height * scaleY);
+                DevicePixels.AtLeastOne(r.Width * scaleX),
+                DevicePixels.AtLeastOne(r.Height * scaleY));
             var viewportRect = ViewportRect;
 
             // The gutter (track) only belongs to bars with their own space; an overlay bar that
@@ -1153,10 +1153,10 @@ namespace MonoGame.PortableUI.Controls
             if (ScrollBarGutterBrush != null && EffectiveScrollBarVisibility == Controls.ScrollBarVisibility.Visible)
             {
                 if (TryGetVerticalScrollGutterRect(viewportRect, out var verticalGutterRect))
-                    ScrollBarGutterBrush.Draw(spriteBatch, ToRender(verticalGutterRect), opacity);
+                    FillPart(spriteBatch, ScrollBarGutterBrush, ToRender(verticalGutterRect), default, opacity);
 
                 if (TryGetHorizontalScrollGutterRect(viewportRect, out var horizontalGutterRect))
-                    ScrollBarGutterBrush.Draw(spriteBatch, ToRender(horizontalGutterRect), opacity);
+                    FillPart(spriteBatch, ScrollBarGutterBrush, ToRender(horizontalGutterRect), default, opacity);
             }
 
             var scrollBarBrush = CurrentScrollBarBrush;
@@ -1164,10 +1164,10 @@ namespace MonoGame.PortableUI.Controls
                 return;
 
             if (TryGetVerticalScrollThumbRect(viewportRect, out var verticalThumbRect))
-                scrollBarBrush.Draw(spriteBatch, ToRender(verticalThumbRect), opacity);
+                FillPart(spriteBatch, scrollBarBrush, ToRender(verticalThumbRect), default, opacity);
 
             if (TryGetHorizontalScrollThumbRect(viewportRect, out var horizontalThumbRect))
-                scrollBarBrush.Draw(spriteBatch, ToRender(horizontalThumbRect), opacity);
+                FillPart(spriteBatch, scrollBarBrush, ToRender(horizontalThumbRect), default, opacity);
         }
 
         private bool CanShowScrollBars => ShowScrollBars && ScrollBarBrush != null && ScrollBarThickness > 0

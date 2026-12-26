@@ -118,12 +118,13 @@ namespace MonoGame.PortableUI.Controls
             if (!_owner.ShowColumnHeaders)
                 return;
 
-            DataGrid.FillRect(spriteBatch, _owner.HeaderBackgroundBrush, rect, RenderOpacity);
+            if (_owner.HeaderBackgroundBrush is { } background)
+                FillPart(spriteBatch, background, rect, default, RenderOpacity);
 
             if (_owner.ShowGridLines)
             {
-                // rect is in render space: column offsets (layout units) and the 1 px line scale with it.
-                var line = Math.Max(1, ToRender(1));
+                // rect is in render space: column offsets (layout units) and the 1 dp line scale with it.
+                var line = ToRenderStroke(1);
                 DataGrid.FillRect(spriteBatch, _owner.GridLinesBrush, new Rect(rect.Left, rect.Bottom - line, rect.Width, line), RenderOpacity);
                 for (var i = 0; i < _owner.Columns.Count - 1; i++)
                 {

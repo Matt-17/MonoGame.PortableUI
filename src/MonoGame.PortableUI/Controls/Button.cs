@@ -140,40 +140,20 @@ namespace MonoGame.PortableUI.Controls
         protected internal override void OnDraw(SpriteBatch spriteBatch, Rect rect)
         {
             base.OnDraw(spriteBatch, rect);
-            var context = new BrushContext(rect, CornerRadius, RenderOpacity, spriteBatch.GraphicsDevice, (float)ScreenSystem.TotalTime.TotalSeconds, null, ToRender(1f));
+            var context = GetOverlayContext(rect, spriteBatch.GraphicsDevice);
             var theme = _variant != ButtonVariant.Standard ? ResolveTheme() : null;
             if (EffectiveRipple is { } ripple)
             {
                 // The ripple is the pressed look; hover keeps its overlay.
                 DrawRipple(spriteBatch, rect, ripple);
                 if (ShowsHoverLook && !IsPressedVisualState())
-                    DrawStateOverlay(spriteBatch, HoverColor, in context);
+                    DrawOverlay(spriteBatch, HoverColor, in context);
                 return;
             }
             if (IsPressedVisualState())
-                DrawStateOverlay(spriteBatch, theme != null && ReferenceEquals(PressedColor, theme.ButtonPressedBrush) ? theme.VariantButtonPressedBrush : PressedColor, in context);
+                DrawOverlay(spriteBatch, theme != null && ReferenceEquals(PressedColor, theme.ButtonPressedBrush) ? theme.VariantButtonPressedBrush : PressedColor, in context);
             else if (ShowsHoverLook)
-                DrawStateOverlay(spriteBatch, theme != null && ReferenceEquals(HoverColor, theme.ButtonHoverBrush) ? theme.VariantButtonHoverBrush : HoverColor, in context);
-        }
-
-        private void DrawStateOverlay(SpriteBatch spriteBatch, Brush brush, in BrushContext context)
-        {
-            // Cut-corner faces: the overlay takes the same shape instead of refilling the corners.
-            if (BackgroundBrush is ChamferBrush chamfer && brush is SolidColorBrush solid)
-            {
-                chamfer.DrawShape(spriteBatch, in context, solid.Color);
-                return;
-            }
-
-            // Backdrop brushes (frosted glass/acrylic) draw square; on rounded buttons that reads
-            // as the button losing its corners — use their solid stand-in with the proper radius.
-            if (!context.Radius.IsEmpty && brush.RoundedFallbackColor is { } fallback)
-            {
-                RoundedRectRenderer.DrawSolid(spriteBatch, context.Rect, context.Radius, Media.Brush.ApplyOpacity(fallback, RenderOpacity));
-                return;
-            }
-
-            brush.Draw(spriteBatch, in context);
+                DrawOverlay(spriteBatch, theme != null && ReferenceEquals(HoverColor, theme.ButtonHoverBrush) ? theme.VariantButtonHoverBrush : HoverColor, in context);
         }
 
         /// <summary>

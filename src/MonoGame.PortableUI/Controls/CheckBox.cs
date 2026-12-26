@@ -215,15 +215,13 @@ namespace MonoGame.PortableUI.Controls
 
             var box = GetBoxRect(rect - ToRender(Padding), ToRender(BoxSize), centered: Content == null);
             var boxRadius = ToRender(BoxCornerRadius);
-            var boxBorder = ToRender(BoxBorderWidth);
+            var boxBorder = ToRenderStroke(BoxBorderWidth);
             DrawRipple(spriteBatch, box, IsChecked);
             var disabled = !IsEnabled && DisabledBoxBrush != null;
             var background = IsChecked ? (disabled ? DisabledBoxBrush : CheckedBoxBackgroundBrush ?? BoxBackgroundBrush) : BoxBackgroundBrush;
             var border = disabled ? DisabledBoxBrush : IsChecked ? CheckedBoxBorderBrush ?? BoxBorderBrush : BoxBorderBrush;
-            if (BoxCornerRadius.IsEmpty)
-                background?.Draw(spriteBatch, box, RenderOpacity);
-            else
-                background?.Draw(spriteBatch, new BrushContext(box, boxRadius, RenderOpacity, spriteBatch.GraphicsDevice));
+            if (background != null)
+                FillPart(spriteBatch, background, box, boxRadius, RenderOpacity);
 
             if (border != null && BoxBorderWidth > 0)
             {

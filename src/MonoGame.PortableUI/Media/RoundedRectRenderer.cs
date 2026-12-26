@@ -67,7 +67,10 @@ namespace MonoGame.PortableUI.Media
             }
         }
 
-        /// <summary>Draws a border that follows the corner radius: 4 edge strips + quarter-ring corners. Expects a premultiplied color.</summary>
+        /// <summary>
+        ///     Draws a border that follows the corner radius: 4 edge strips + quarter-ring corners. Without a radius, or with
+        ///     one that rounds to nothing, it is a square one. Expects a premultiplied color.
+        /// </summary>
         public static void DrawBorder(SpriteBatch spriteBatch, Rect rect, CornerRadius radius, Thickness thickness, Color color)
         {
             if (rect.Width <= 0 || rect.Height <= 0 || color.A == 0)
@@ -78,27 +81,24 @@ namespace MonoGame.PortableUI.Media
 
             SnapToPixels(ref rect, ref radius);
             radius = Clamp(radius, rect);
-            if (radius.IsEmpty)
-                return;
 
             // Edge strips between the rounded corners.
-            var top = new Rect(rect.Left + radius.TopLeft, rect.Top, Math.Max(0, rect.Width - radius.TopLeft - radius.TopRight), thickness.Top);
-            var bottom = new Rect(rect.Left + radius.BottomLeft, rect.Bottom - thickness.Bottom, Math.Max(0, rect.Width - radius.BottomLeft - radius.BottomRight), thickness.Bottom);
-            var left = new Rect(rect.Left, rect.Top + radius.TopLeft, thickness.Left, Math.Max(0, rect.Height - radius.TopLeft - radius.BottomLeft));
-            var right = new Rect(rect.Right - thickness.Right, rect.Top + radius.TopRight, thickness.Right, Math.Max(0, rect.Height - radius.TopRight - radius.BottomRight));
-            if (top.Height > 0 && top.Width > 0)
-                spriteBatch.Draw(Primitives.Pixel(spriteBatch), top, color);
-            if (bottom.Height > 0 && bottom.Width > 0)
-                spriteBatch.Draw(Primitives.Pixel(spriteBatch), bottom, color);
-            if (left.Width > 0 && left.Height > 0)
-                spriteBatch.Draw(Primitives.Pixel(spriteBatch), left, color);
-            if (right.Width > 0 && right.Height > 0)
-                spriteBatch.Draw(Primitives.Pixel(spriteBatch), right, color);
+            var edges = BorderEdges.Of(rect, radius, thickness);
+            DrawEdge(spriteBatch, edges.Top, color);
+            DrawEdge(spriteBatch, edges.Bottom, color);
+            DrawEdge(spriteBatch, edges.Left, color);
+            DrawEdge(spriteBatch, edges.Right, color);
 
             DrawCornerRing(spriteBatch, rect.Left, rect.Top, radius.TopLeft, Math.Max(thickness.Top, thickness.Left), color, SpriteEffects.None);
             DrawCornerRing(spriteBatch, rect.Right - radius.TopRight, rect.Top, radius.TopRight, Math.Max(thickness.Top, thickness.Right), color, SpriteEffects.FlipHorizontally);
             DrawCornerRing(spriteBatch, rect.Right - radius.BottomRight, rect.Bottom - radius.BottomRight, radius.BottomRight, Math.Max(thickness.Bottom, thickness.Right), color, SpriteEffects.FlipHorizontally | SpriteEffects.FlipVertically);
             DrawCornerRing(spriteBatch, rect.Left, rect.Bottom - radius.BottomLeft, radius.BottomLeft, Math.Max(thickness.Bottom, thickness.Left), color, SpriteEffects.FlipVertically);
+        }
+
+        private static void DrawEdge(SpriteBatch spriteBatch, Rect edge, Color color)
+        {
+            if (edge.Width > 0 && edge.Height > 0)
+                spriteBatch.Draw(Primitives.Pixel(spriteBatch), edge, color);
         }
 
         /// <summary>
@@ -112,9 +112,9 @@ namespace MonoGame.PortableUI.Media
                 return;
 
             SnapToPixels(ref rect, ref radius);
-            radius = Clamp(radius, rect);
-            if (radius.IsEmpty)
+            if (rect.Width <= 0 || rect.Height <= 0)
                 return;
+            radius = Clamp(radius, rect);
 
             Color At(float cx, float cy)
             {
@@ -122,18 +122,11 @@ namespace MonoGame.PortableUI.Media
                 return Brush.ApplyOpacity(Color.Lerp(light, dark, g), opacity);
             }
 
-            var top = new Rect(rect.Left + radius.TopLeft, rect.Top, Math.Max(0, rect.Width - radius.TopLeft - radius.TopRight), thickness.Top);
-            var bottom = new Rect(rect.Left + radius.BottomLeft, rect.Bottom - thickness.Bottom, Math.Max(0, rect.Width - radius.BottomLeft - radius.BottomRight), thickness.Bottom);
-            var left = new Rect(rect.Left, rect.Top + radius.TopLeft, thickness.Left, Math.Max(0, rect.Height - radius.TopLeft - radius.BottomLeft));
-            var right = new Rect(rect.Right - thickness.Right, rect.Top + radius.TopRight, thickness.Right, Math.Max(0, rect.Height - radius.TopRight - radius.BottomRight));
-            if (top.Height > 0 && top.Width > 0)
-                spriteBatch.Draw(Primitives.Pixel(spriteBatch), top, At((top.Left + top.Right) / 2, rect.Top));
-            if (bottom.Height > 0 && bottom.Width > 0)
-                spriteBatch.Draw(Primitives.Pixel(spriteBatch), bottom, At((bottom.Left + bottom.Right) / 2, rect.Bottom));
-            if (left.Width > 0 && left.Height > 0)
-                spriteBatch.Draw(Primitives.Pixel(spriteBatch), left, At(rect.Left, (left.Top + left.Bottom) / 2));
-            if (right.Width > 0 && right.Height > 0)
-                spriteBatch.Draw(Primitives.Pixel(spriteBatch), right, At(rect.Right, (right.Top + right.Bottom) / 2));
+            var (top, left, right, bottom) = BorderEdges.Of(rect, radius, thickness);
+            DrawEdge(spriteBatch, top, At((top.Left + top.Right) / 2, rect.Top));
+            DrawEdge(spriteBatch, bottom, At((bottom.Left + bottom.Right) / 2, rect.Bottom));
+            DrawEdge(spriteBatch, left, At(rect.Left, (left.Top + left.Bottom) / 2));
+            DrawEdge(spriteBatch, right, At(rect.Right, (right.Top + right.Bottom) / 2));
 
             DrawCornerRing(spriteBatch, rect.Left, rect.Top, radius.TopLeft, Math.Max(thickness.Top, thickness.Left), At(rect.Left, rect.Top), SpriteEffects.None);
             DrawCornerRing(spriteBatch, rect.Right - radius.TopRight, rect.Top, radius.TopRight, Math.Max(thickness.Top, thickness.Right), At(rect.Right, rect.Top), SpriteEffects.FlipHorizontally);
@@ -147,7 +140,7 @@ namespace MonoGame.PortableUI.Media
             if (size <= 0 || thickness <= 0)
                 return;
 
-            var mask = GetCornerRingMask(spriteBatch.GraphicsDevice, size, Math.Max(1, (int)Math.Round(thickness)));
+            var mask = GetCornerRingMask(spriteBatch.GraphicsDevice, size, (int)DevicePixels.Round(thickness));
             spriteBatch.Draw(mask, new Rect(x, y, radius, radius), null, color, 0, Vector2.Zero, effects, 0);
         }
 
@@ -488,8 +481,7 @@ namespace MonoGame.PortableUI.Media
         // (Rectangle conversion), and using whole-pixel radii keeps every piece on the same pixels.
         private static void SnapToPixels(ref Rect rect, ref CornerRadius radius)
         {
-            Rectangle pixels = rect;
-            rect = new Rect(pixels.X, pixels.Y, Math.Max(0, pixels.Width), Math.Max(0, pixels.Height));
+            rect = DevicePixels.Snap(rect);
             radius = new CornerRadius(
                 MathF.Round(radius.TopLeft),
                 MathF.Round(radius.TopRight),
@@ -497,12 +489,10 @@ namespace MonoGame.PortableUI.Media
                 MathF.Round(radius.BottomLeft));
         }
 
-        private static bool IsWhole(float value) => MathF.Abs(value - MathF.Round(value)) < 0.002f;
-
         // At whole pixels the snapped path draws the same pixels; it stays the reference.
         private static bool IsWholePixels(Rect rect, CornerRadius radius)
-            => IsWhole(rect.Left) && IsWhole(rect.Top) && IsWhole(rect.Width) && IsWhole(rect.Height)
-               && IsWhole(radius.TopLeft) && IsWhole(radius.TopRight) && IsWhole(radius.BottomRight) && IsWhole(radius.BottomLeft);
+            => DevicePixels.IsWhole(rect.Left) && DevicePixels.IsWhole(rect.Top) && DevicePixels.IsWhole(rect.Width) && DevicePixels.IsWhole(rect.Height)
+               && DevicePixels.IsWhole(radius.TopLeft) && DevicePixels.IsWhole(radius.TopRight) && DevicePixels.IsWhole(radius.BottomRight) && DevicePixels.IsWhole(radius.BottomLeft);
 
         private static bool TryDrawSubpixelBorder(SpriteBatch spriteBatch, Rect rect, CornerRadius radius, Thickness thickness, Color color)
         {
@@ -522,11 +512,14 @@ namespace MonoGame.PortableUI.Media
         /// </summary>
         private static void DrawSubpixel(SpriteBatch spriteBatch, Rect rect, CornerRadius radius, float border, Color color)
         {
-            // Band sizes in pixels: the corners, at least the border width.
-            var left = Math.Max(Math.Max(radius.TopLeft, radius.BottomLeft), border);
-            var right = Math.Max(Math.Max(radius.TopRight, radius.BottomRight), border);
-            var top = Math.Max(Math.Max(radius.TopLeft, radius.TopRight), border);
-            var bottom = Math.Max(Math.Max(radius.BottomLeft, radius.BottomRight), border);
+            // Band sizes in pixels: the corners, at least the border and, where there is room, the pixel inside it, or
+            // the inner half of its soft edge would be cut off.
+            var bandWidth = border > 0 && rect.Width >= 2 * border + 2 ? border + 1 : border;
+            var bandHeight = border > 0 && rect.Height >= 2 * border + 2 ? border + 1 : border;
+            var left = Math.Max(Math.Max(radius.TopLeft, radius.BottomLeft), bandWidth);
+            var right = Math.Max(Math.Max(radius.TopRight, radius.BottomRight), bandWidth);
+            var top = Math.Max(Math.Max(radius.TopLeft, radius.TopRight), bandHeight);
+            var bottom = Math.Max(Math.Max(radius.BottomLeft, radius.BottomRight), bandHeight);
             if (left + right > rect.Width)
             {
                 var k = rect.Width / Math.Max(0.001f, left + right);

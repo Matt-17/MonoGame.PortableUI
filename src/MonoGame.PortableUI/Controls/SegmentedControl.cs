@@ -604,7 +604,7 @@ namespace MonoGame.PortableUI.Controls
             {
                 var place = option.ClippingRect;
                 var face = new Rect(rect.Left + ToRender(place.Left - box.Left), rect.Top + ToRender(place.Top - box.Top), ToRender(place.Width), ToRender(place.Height));
-                _optionBrush.Draw(spriteBatch, new BrushContext(face, radius, RenderOpacity, spriteBatch.GraphicsDevice));
+                FillPart(spriteBatch, _optionBrush, face, radius, RenderOpacity);
             }
         }
 

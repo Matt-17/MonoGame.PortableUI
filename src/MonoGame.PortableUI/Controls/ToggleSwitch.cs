@@ -286,32 +286,30 @@ namespace MonoGame.PortableUI.Controls
 
         private void DrawTrack(SpriteBatch spriteBatch, Rect track, float opacity)
         {
-            var device = spriteBatch.GraphicsDevice;
             var radius = new CornerRadius(track.Height / 2);
             // Track: draw the off colour, then fade the on colour over it by the progress.
             if (!IsEnabled && DisabledTrackBrush != null)
-                DisabledTrackBrush.Draw(spriteBatch, new BrushContext(track, radius, opacity, device));
+                FillPart(spriteBatch, DisabledTrackBrush, track, radius, opacity);
             else
             {
-                OffTrackBrush.Draw(spriteBatch, new BrushContext(track, radius, opacity, device));
+                FillPart(spriteBatch, OffTrackBrush, track, radius, opacity);
                 if (Mix > 0.001f)
-                    OnTrackBrush.Draw(spriteBatch, new BrushContext(track, radius, opacity * Mix, device));
+                    FillPart(spriteBatch, OnTrackBrush, track, radius, opacity * Mix);
             }
         }
 
         private void DrawKnob(SpriteBatch spriteBatch, Rect knob, float opacity, float scale)
         {
-            var device = spriteBatch.GraphicsDevice;
             var knobRadius = new CornerRadius(knob.Width / 2);
             if (KnobShadow != null)
                 ShadowRenderer.Draw(spriteBatch, knob, knobRadius, KnobShadow, opacity, scale);
             if (!IsEnabled && DisabledKnobBrush != null)
-                DisabledKnobBrush.Draw(spriteBatch, new BrushContext(knob, knobRadius, opacity, device));
+                FillPart(spriteBatch, DisabledKnobBrush, knob, knobRadius, opacity);
             else
             {
-                KnobBrush.Draw(spriteBatch, new BrushContext(knob, knobRadius, opacity, device));
+                FillPart(spriteBatch, KnobBrush, knob, knobRadius, opacity);
                 if (OnKnobBrush != null && Mix > 0.001f)
-                    OnKnobBrush.Draw(spriteBatch, new BrushContext(knob, knobRadius, opacity * Mix, device));
+                    FillPart(spriteBatch, OnKnobBrush, knob, knobRadius, opacity * Mix);
             }
         }
 

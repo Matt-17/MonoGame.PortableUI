@@ -37,6 +37,16 @@ namespace MonoGame.PortableUI.Media
             }
         }
 
+        internal override Thickness ContentInsetInPixels(float scale)
+        {
+            var width = 0f;
+            foreach (var ring in Rings)
+                width += DevicePixels.Round(ring.Width * scale);
+            return new Thickness(width);
+        }
+
+        internal override bool ReachesEdges => true;
+
         /// <summary>Leaves the outer ring's corner pixels out (pixel-art rounded corners).</summary>
         public bool NotchCorners { get; init; }
 
@@ -48,13 +58,14 @@ namespace MonoGame.PortableUI.Media
 
         private void Draw(SpriteBatch spriteBatch, Rect rect, float opacity, float scale)
         {
+            rect = DevicePixels.SnapEdges(rect);
             if (rect.Width <= 0 || rect.Height <= 0)
                 return;
             var pixel = Primitives.Pixel(spriteBatch);
             for (var i = 0; i < Rings.Length; i++)
             {
                 var ring = Rings[i];
-                var width = MathF.Max(1, MathF.Round(ring.Width * scale));
+                var width = DevicePixels.Round(ring.Width * scale);
                 if (rect.Width <= 2 * width || rect.Height <= 2 * width)
                     break;
                 var color = ApplyOpacity(ring.Color, opacity);

@@ -521,6 +521,7 @@ namespace MonoGame.PortableUI.Demo
                     InputSource = PortableUI.Input.NullInputSource.Instance,
                     LayoutScale = _runOptions.LayoutScale
                 };
+                surface.Engine.Options.UseLayoutRounding = _runOptions.LayoutRounding;
                 if (_runOptions.ScreenshotCursor is { } cursorAt)
                 {
                     // Capture the theme's software pointer at a fixed spot.
@@ -536,6 +537,8 @@ namespace MonoGame.PortableUI.Demo
                     surface.Engine.TransitionDuration = TimeSpan.Zero;
                     surface.Engine.Toasts.AnimationDuration = TimeSpan.Zero;
                 }
+                surface.Update(gameTime);
+                // The tab's content was attached by that update and gets the surface's theme and text measures in the next.
                 surface.Update(gameTime);
                 if (overlay != null)
                 {

@@ -46,6 +46,18 @@ namespace MonoGame.PortableUI.Media
         /// </summary>
         public virtual Thickness ContentInset => default;
 
+        /// <summary><see cref="ContentInset"/> in device pixels at that scale, as wide as the brush draws its lines.</summary>
+        internal virtual Thickness ContentInsetInPixels(float scale)
+        {
+            var inset = ContentInset;
+            return new Thickness(DevicePixels.Round(inset.Left * scale), DevicePixels.Round(inset.Top * scale),
+                DevicePixels.Round(inset.Right * scale), DevicePixels.Round(inset.Bottom * scale));
+        }
+
+        /// <summary>Drawn up to its edges like a square border (<see cref="DevicePixels.SnapEdges"/>), so that its lines and its
+        /// face close; a plain fill may end one pixel earlier.</summary>
+        internal virtual bool ReachesEdges => false;
+
         public abstract void Draw(SpriteBatch spriteBatch, Rect rect);
 
         public virtual void Draw(SpriteBatch spriteBatch, Rect rect, float opacity)

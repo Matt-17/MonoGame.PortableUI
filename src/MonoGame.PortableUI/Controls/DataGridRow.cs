@@ -153,7 +153,8 @@ namespace MonoGame.PortableUI.Controls
             var background = _selected
                 ? _owner.SelectedRowBackgroundBrush
                 : (Index % 2 == 1 ? _owner.AlternateRowBackgroundBrush : _owner.RowBackgroundBrush);
-            DataGrid.FillRect(spriteBatch, background, rect, RenderOpacity);
+            if (background != null)
+                FillPart(spriteBatch, background, rect, default, RenderOpacity);
 
             if (!_selected && IsMouseHovering)
                 DataGrid.FillRect(spriteBatch, HoverOverlay, rect, RenderOpacity);
@@ -165,8 +166,8 @@ namespace MonoGame.PortableUI.Controls
         private void DrawGridLines(SpriteBatch spriteBatch, Rect rect)
         {
             // Bottom separator between rows.
-            // rect is in render space: column offsets (layout units) and the 1 px line scale with it.
-            var line = Math.Max(1, ToRender(1));
+            // rect is in render space: column offsets (layout units) and the 1 dp line scale with it.
+            var line = ToRenderStroke(1);
             DataGrid.FillRect(spriteBatch, _owner.GridLinesBrush, new Rect(rect.Left, rect.Bottom - line, rect.Width, line), RenderOpacity);
 
             // Vertical separators on each column's trailing edge (skip the last one).

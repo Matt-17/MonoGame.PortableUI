@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **Fix: borders and lines are at least one device pixel wide, whatever the layout scale.** At a `LayoutScale` below 1 a border of 1 dp is thinner than a pixel and was cut to nothing: of a rounded border only the corners showed, square borders, rules of 1 dp, check box outlines and the tracks of sliders and progress bars were gone. Widths are rounded to whole pixels now, half a pixel up, on straight edges and corners alike (1 dp is 1 px at 0.667, 2 px at 1.5, 3 px at 2.75), as `UseLayoutRounding` alone did before. Between whole scales borders can get a pixel wider by this.
+- **Fix: a border ends where its control ends.** At scales such as 1.25 or 1.5 the right and the bottom edge of a rounded border lay a pixel inside.
+- **Fix: a border stays complete while it fades or moves.** With a transition for `BorderBrush` it was gone at small scales, without a corner radius (or with one that rounds to 0) at every scale. In motion the inner half of its soft edge was cut off.
+- **Fix: the frames of `BevelBrush`, `FrameBrush` and `ChamferBrush` are closed at every position.** Between whole pixels their lines, cut corners and faces lay a pixel apart, which left a gap beside the frame or a stray line across the face. In check boxes, sliders, switches, segmented controls, progress bars, scroll bars and tables their lines have the width of the layout scale too, they always were one pixel wide there.
+- **Fix: rows no longer cover the frame of a `ListBox` or `DataGrid`.** A table drew them over the frame of its background brush, both over the right or bottom line at some positions. The natural size of lists, tables and dropdowns includes the frame now; without it a list as high as its rows still had two pixels to scroll. A table whose columns fill its width exactly gets a horizontal scroll bar by this: leave room for the frame or give one column a relative width.
+- **Fix: the focus ring is closed and equally far from the control on every side.** At fractional scales and positions it touched the control on one side and stood off on the other.
+- **Fix: hovered, pressed and disabled looks have the shape of the control.** Their corner radius did not follow the layout scale, so their corners stuck out of a rounded button on dense displays, and they ignored `ChromeInset`. On a button with cut corners the disabled look filled the cut with a dark triangle. The fill of a `ProgressBar` has the scaled radius too.
+- **`UseLayoutRounding` rounds half pixels always up, and content apart from its margins.** Lines of 1 dp are equally thick wherever they stand, rows of one height look alike, and no line gets lost between two rounded edges. Text and edges can move by a pixel.
+
 ## 0.4.0-alpha.13
 
 Hover is dependable now: `MouseEnter` and `MouseLeave` always come in pairs, also when a hovered control is disabled, hidden, removed, scrolled away or covered. Nothing is hovered without the pointer or entered twice any more.

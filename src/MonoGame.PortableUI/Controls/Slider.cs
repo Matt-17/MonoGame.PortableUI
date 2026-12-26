@@ -175,18 +175,18 @@ namespace MonoGame.PortableUI.Controls
             base.OnDraw(spriteBatch, rect);
             var scale = Math.Min(RenderScale.X, RenderScale.Y);
             var track = GetTrackRect(rect, scale);
-            DrawChrome(spriteBatch, TrackBrush, track, ToRender(TrackCornerRadius));
+            FillPart(spriteBatch, TrackBrush, track, ToRender(TrackCornerRadius), RenderOpacity);
 
             var fill = track;
             fill.Width = Math.Max(0, GetThumbCenterX(rect, scale) - track.Left);
-            DrawChrome(spriteBatch, FillBrush, fill, ToRender(TrackCornerRadius));
+            FillPart(spriteBatch, FillBrush, fill, ToRender(TrackCornerRadius), RenderOpacity);
 
             var thumb = GetThumbRect(rect, scale);
             var thumbRadius = ToRender(ThumbCornerRadius);
-            DrawChrome(spriteBatch, ThumbBrush, thumb, thumbRadius);
+            FillPart(spriteBatch, ThumbBrush, thumb, thumbRadius, RenderOpacity);
             if (ThumbBorderBrush != null && ThumbBorderWidth > 0)
             {
-                var thumbBorder = ToRender(ThumbBorderWidth);
+                var thumbBorder = ToRenderStroke(ThumbBorderWidth);
                 if (!ThumbCornerRadius.IsEmpty && ThumbBorderBrush is SolidColorBrush solidBorder)
                     RoundedRectRenderer.DrawBorder(spriteBatch, thumb, thumbRadius, new Thickness(thumbBorder), Brush.ApplyOpacity(solidBorder.Color, RenderOpacity));
                 else
@@ -194,22 +194,11 @@ namespace MonoGame.PortableUI.Controls
             }
         }
 
-        private void DrawChrome(SpriteBatch spriteBatch, Brush brush, Rect rect, CornerRadius radius)
-        {
-            if (rect.Width <= 0 || rect.Height <= 0)
-                return;
-
-            if (radius.IsEmpty)
-                brush.Draw(spriteBatch, rect, RenderOpacity);
-            else
-                brush.Draw(spriteBatch, new BrushContext(rect, radius, RenderOpacity, spriteBatch.GraphicsDevice));
-        }
-
         // scale: the render scale when rect is a draw rect (1 for layout space).
         internal Rect GetTrackRect(Rect rect, float scale = 1f)
         {
             var inset = EffectiveTrackInset * scale;
-            var trackHeight = TrackHeight * scale;
+            var trackHeight = DevicePixels.AtLeastOne(TrackHeight * scale);
             var trackWidth = Math.Max(0, rect.Width - inset * 2);
             return new Rect(
                 rect.Left + inset,

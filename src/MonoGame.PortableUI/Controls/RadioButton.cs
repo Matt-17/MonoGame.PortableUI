@@ -271,7 +271,6 @@ namespace MonoGame.PortableUI.Controls
             var size = ToRender(BoxSize);
             var ring = new Rect(rect.Left + ToRender(RingInset), rect.Top + (rect.Height - size) / 2, size, size);
             var radius = new CornerRadius(size / 2);
-            var device = spriteBatch.GraphicsDevice;
             if (ToggleRipple is { } ripple)
             {
                 var center = new Vector2(ring.Left + size / 2, ring.Top + size / 2);
@@ -280,14 +279,14 @@ namespace MonoGame.PortableUI.Controls
             // Brushes that honour a corner radius fill the circle; square-only chrome brushes (bevels,
             // frames, cut corners) would paint a square, so those fall back to a plain white disc.
             if (FillBrush is SolidColorBrush or LinearGradientBrush or GradientBrush or RadialGradientBrush)
-                FillBrush.Draw(spriteBatch, new BrushContext(ring, radius, RenderOpacity, device, 0, null, ToRender(1f)));
+                FillPart(spriteBatch, FillBrush, ring, radius, RenderOpacity);
             else if (FillBrush != null)
                 RoundedRectRenderer.DrawSolid(spriteBatch, ring, radius, Brush.ApplyOpacity(Color.White, RenderOpacity));
             if (IsMouseHovering && IsEnabled && RingBrush is SolidColorBrush hover)
                 RoundedRectRenderer.DrawSolid(spriteBatch, ring, radius, Brush.ApplyOpacity(hover.Color, RenderOpacity * 0.15f));
             if ((IsChecked ? CheckedRingBrush ?? RingBrush : RingBrush) is SolidColorBrush solidRing)
             {
-                var width = Math.Max(1, ToRender(RingThickness));
+                var width = Math.Max(1, ToRenderStroke(RingThickness));
                 RoundedRectRenderer.DrawBorder(spriteBatch, ring, radius, new Thickness(width), Brush.ApplyOpacity(solidRing.Color, RenderOpacity));
             }
 
@@ -295,7 +294,7 @@ namespace MonoGame.PortableUI.Controls
                 return;
             var dotSize = Math.Min(ToRender(DotSize), size * 0.6f);
             var dot = new Rect(ring.Left + (size - dotSize) / 2, ring.Top + (size - dotSize) / 2, dotSize, dotSize);
-            DotBrush.Draw(spriteBatch, new BrushContext(dot, new CornerRadius(dotSize / 2), RenderOpacity, device, 0, null, ToRender(1f)));
+            FillPart(spriteBatch, DotBrush, dot, new CornerRadius(dotSize / 2), RenderOpacity);
         }
     }
 }
