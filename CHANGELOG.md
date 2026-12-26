@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.4.0-alpha.12
+
+Fixes for apps with more than one screen. Keys, gamepad buttons, wheel and pointer no longer reach from one screen into the next, screens below an overlay follow the window, theme, text scale, font and language, and runtime fonts are measured in the scale they are drawn in, also on a `UISurface` and with a `ReferenceSize`.
+
 - **Fix: keys and gamepad buttons held while another screen becomes the active one stay with the screen they were pressed on.** They counted as new presses on the new one: the Escape that closed an options page also closed the pause page below it, Enter or A on a close button opened the page again at once (held, over and over), and a page opened by Escape closed itself. Now nothing of such a key - press, repeat, release - reaches the new screen until it was let go, as it already was with mouse buttons and touches; a modifier still counts as one. A key let go while its screen was covered still raises `KeyUp` there once the screen is back. Games that move while a key is held read `IInputSource.KeyboardState`, which is unchanged.
 - **Fix: the wheel and a resting pointer are no input of a screen that just became the active one.** A new screen compared both with zero, a returning one with its own last update. So a list under the pointer scrolled by every turn the wheel had made before (or on the page above), `FocusFollowsPointer` moved the focus set in code or restored by `NavigateBack` to whatever lay under the pointer, the hover sound played, and `engine.LastInputDevice` became `Mouse` although a gamepad or a finger had opened the page. A page opened by a tap no longer shows its control at that place hovered.
 - **Fix: screens below an overlay follow the window.** After a resize or another `LayoutScale` only the active screen was laid out again, so a HUD under an open pause page kept its old width. All screens are laid out for the new size now, also the ones a transition still shows and a visible toast.
