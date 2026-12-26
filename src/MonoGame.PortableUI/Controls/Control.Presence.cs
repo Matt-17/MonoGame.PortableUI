@@ -39,6 +39,7 @@ namespace MonoGame.PortableUI.Controls
 
         internal override void OnShownChanged(bool shown)
         {
+            Screen?.MarkHoverStale();
             var spec = _visibilityTransition;
             if (spec == null || Screen?.ScreenEngine == null)
             {

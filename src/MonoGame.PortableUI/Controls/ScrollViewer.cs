@@ -54,7 +54,6 @@ namespace MonoGame.PortableUI.Controls
         private const double ScrollBarFadeMilliseconds = 300;
         private bool _hasVerticalScrollBar;
         private float _scrollBarDragPointerOffset;
-        private readonly List<Control> _visualTreeScratch = new List<Control>();
 
         // Hover-sync fires on every wheel tick; the handlers never mutate the button list, so
         // one shared empty instance avoids a per-scroll allocation.
@@ -1121,21 +1120,8 @@ namespace MonoGame.PortableUI.Controls
 
         private void SynchronizeHoverAfterScroll(PointF position)
         {
-            if (Content == null)
-                return;
-
-            var args = new MouseEventArgs(position, EmptyMouseButtons);
-            _visualTreeScratch.Clear();
-            VisualTreeHelper.AppendVisualTree(Content, _visualTreeScratch, false);
-            foreach (var control in _visualTreeScratch)
-            {
-                var containsPosition = control.ClippingRect.Contains(position);
-                if (containsPosition && !control.IsMouseHovering)
-                    control.OnMouseEnter(args);
-                else if (!containsPosition && control.IsMouseHovering)
-                    control.OnMouseLeave(args);
-            }
-            _visualTreeScratch.Clear();
+            if (Content != null)
+                VisualTreeHelper.RefreshHover(Content, new MouseEventArgs(position, EmptyMouseButtons));
         }
 
         /// <summary>
@@ -1368,9 +1354,13 @@ namespace MonoGame.PortableUI.Controls
             UpdateScrollBarThumbHover(position);
         }
 
+        /// <summary>
+        ///     Lights up the thumb under the mouse. A finger moves the mouse along too but hovers nothing: no MouseLeave would
+        ///     end the look, and an auto-hiding bar stays visible as long as it is lit.
+        /// </summary>
         private void UpdateScrollBarThumbHover(PointF position)
         {
-            SetScrollBarThumbHovering(IsScrollBarThumbHit(position));
+            SetScrollBarThumbHovering(IsMouseHovering && IsScrollBarThumbHit(position));
         }
 
         private void SetScrollBarThumbHovering(bool isHovering)

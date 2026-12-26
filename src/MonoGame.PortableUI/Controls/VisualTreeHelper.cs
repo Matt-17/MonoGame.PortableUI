@@ -111,5 +111,52 @@ namespace MonoGame.PortableUI.Controls
                 action(control, args);
         }
 
+        /// <summary>
+        ///     Brings the hover of a subtree in line with the pointer: leaves what it does not reach (any more) and enters
+        ///     what it reaches now.
+        /// </summary>
+        internal static void RefreshHover(Control control, MouseEventArgs args)
+        {
+            LeaveUnreached(control, args);
+            EnterReached(control, args);
+        }
+
+        /// <summary>
+        ///     Enters what lies under the pointer - by hover state, not by crossing an edge: a control that appeared, moved or
+        ///     was enabled there, or a list row recycled there (reset, then re-used for another item), must hover even though
+        ///     the pointer never crossed its edge.
+        /// </summary>
+        internal static void EnterReached(Control control, MouseEventArgs args)
+        {
+            args.Handled = false;
+            IterateVisualTree(control, args,
+                static (c, a) => !c.IsMouseHovering && c.ClippingRect.Contains(a.Position),
+                static (c, a) => c.OnMouseEnter(a),
+                static (c, a) => c.ClippingRect.Contains(a.Position));
+        }
+
+        /// <summary>
+        ///     Ends the hover of every control the pointer does not reach: it is somewhere else, or the control or a parent is
+        ///     hidden, disabled, not hit-test visible or clips it away there. The exact counterpart of
+        ///     <see cref="EnterReached"/>, so every MouseEnter is followed by one MouseLeave. Handlers may remove children
+        ///     meanwhile.
+        /// </summary>
+        /// <param name="control">Root of the subtree, children are left before their parents.</param>
+        /// <param name="args">Where the pointer is.</param>
+        /// <param name="reachable">False when the subtree does not get the pointer at all (a popup or another screen has it).</param>
+        internal static void LeaveUnreached(Control control, MouseEventArgs args, bool reachable = true)
+        {
+            reachable = reachable && !control.IsGone && control.IsVisible && control.IsEnabled && control.IsHitTestVisible;
+            var isUnderPointer = reachable && control.ClippingRect.Contains(args.Position);
+            var reachesChildren = isUnderPointer || reachable && !control.ClipsDescendants;
+            for (var i = control.VisualChildCount - 1; i >= 0; i--)
+            {
+                if (i < control.VisualChildCount)
+                    LeaveUnreached(control.GetVisualChild(i), args, reachesChildren);
+            }
+            if (control.IsMouseHovering && !isUnderPointer)
+                control.OnMouseLeave(args);
+        }
+
     }
 }

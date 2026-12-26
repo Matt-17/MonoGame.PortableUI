@@ -184,7 +184,10 @@ gone, nothing pressed, wheel frozen) - desktop MonoGame reports mouse buttons gl
 reach the UI; `ScreenEngineOptions.InputWhenInactive` opts out, custom sources are never gated. Routing is **bubbling** (depth-first descendants, then self; `args.Handled` stops it); siblings are
 visited **topmost first** (reverse `GetDescendants` order = reverse draw order). The only tunneling hook is
 `OnPreviewTouchDown`, which lets containers like `ScrollViewer` start a pan under a clickable child; a pan
-past the threshold cancels the child's pending click. Hit-testing uses `ClippingRect` — margins are inert. Focus lives in
+past the threshold cancels the child's pending click. Hit-testing uses `ClippingRect` — margins are inert. Hover is a state, not
+an edge the pointer crosses: `VisualTreeHelper.EnterReached` and `LeaveUnreached` are exact counterparts (same rules for hidden, disabled,
+clipped), so every `MouseEnter` is followed by one `MouseLeave`. Whatever changes what a resting pointer reaches calls
+`Screen.MarkHoverStale()`; a control taken out of the tree is left in the next update (`RememberDetachedHover`), not amid the change. Focus lives in
 the owning engine's `FocusedControl` (per engine, so several surfaces/players keep separate focus; resolve it with `ScreenEngine.For(control)`); only controls with
 `IsFocusable` take focus on left-mouse-down. Enter/Space activate the focused clickable control (`Control.ActivatesOnKeys`: on for Button/CheckBox/ToggleSwitch, app controls opt in).
 `ScreenSystem.TotalTime` is the global clock for animations, timers, caret blink, and double-click.

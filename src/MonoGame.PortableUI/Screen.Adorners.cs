@@ -3,6 +3,7 @@ using Microsoft.Xna.Framework.Input;
 using Microsoft.Xna.Framework.Input.Touch;
 using MonoGame.PortableUI.Common;
 using MonoGame.PortableUI.Controls;
+using MonoGame.PortableUI.Controls.Events;
 using MonoGame.PortableUI.Controls.Input;
 
 namespace MonoGame.PortableUI
@@ -128,9 +129,21 @@ namespace MonoGame.PortableUI
             else if (!hasTouch && !leftDown && MouseButtonStates[MouseButton.Left] == ButtonState.Released)
             {
                 // The release frame still went to the adorner; the gesture is over now.
+                if (_pointerAdorner != null)
+                    MarkHoverStale();
                 _pointerAdorner = null;
             }
             return _pointerAdorner;
+        }
+
+        /// <summary>Adorners get the pointer only for the length of a press: afterwards nothing in them is hovered.</summary>
+        private void LeaveAdornersExcept(Control? current, MouseEventArgs args)
+        {
+            for (var i = AdornerCount - 1; i >= 0; i--)
+            {
+                if (i < AdornerCount && GetAdorner(i) is var adorner && !ReferenceEquals(adorner, current))
+                    VisualTreeHelper.LeaveUnreached(adorner, args, reachable: false);
+            }
         }
     }
 }

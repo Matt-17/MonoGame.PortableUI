@@ -223,6 +223,8 @@ namespace MonoGame.PortableUI.Controls
                 // control that is no longer on screen.
                 if (value == null && ScreenEngine.For(this) is { FocusedControl: { } focused } engine && IsSelfOrAncestorOf(focused))
                     engine.FocusedControl = null;
+                if (value == null)
+                    Screen?.RememberDetachedHover(this);
                 _parent = value;
                 if (value != null)
                 {
@@ -967,6 +969,7 @@ namespace MonoGame.PortableUI.Controls
                 {
                     ChangeVisualState();
                 }
+                Screen?.MarkHoverStale();
                 InvalidateLayout(false);
             }
         }
@@ -976,7 +979,19 @@ namespace MonoGame.PortableUI.Controls
         ///     (hover, clicks, scroll, touch, focus-by-click, tooltips) while still rendering
         ///     and animating normally. Like WPF's IsHitTestVisible.
         /// </summary>
-        public bool IsHitTestVisible { get; set; } = true;
+        public bool IsHitTestVisible
+        {
+            get => _isHitTestVisible;
+            set
+            {
+                if (_isHitTestVisible == value)
+                    return;
+                _isHitTestVisible = value;
+                Screen?.MarkHoverStale();
+            }
+        }
+
+        private bool _isHitTestVisible = true;
 
         /// <summary>When true this control can be a drop target: it receives DragEnter/DragOver/DragLeave/Drop.</summary>
         public bool AllowDrop { get; set; }
@@ -1596,7 +1611,13 @@ namespace MonoGame.PortableUI.Controls
 
         #region Events
 
+        /// <summary>The mouse pointer came over the control. Followed by exactly one <see cref="MouseLeave"/>.</summary>
         public event MouseEventHandler? MouseEnter;
+
+        /// <summary>
+        ///     The control is not hovered any more, whatever the reason: the pointer went away, or the control or a parent was
+        ///     disabled, hidden, removed, scrolled away or covered by another screen or a popup.
+        /// </summary>
         public event MouseEventHandler? MouseLeave;
         public event MouseEventHandler? MouseMove;
         public event MouseEventHandler? MouseDown;
@@ -1642,6 +1663,8 @@ namespace MonoGame.PortableUI.Controls
 
         internal void OnMouseEnter(MouseEventArgs args)
         {
+            if (IsMouseHovering)
+                return;
             HoverState = HoverStates.Hovering;
             if (IsEnabled && Screen is { PointerMovedThisUpdate: true } && GetClickSound() != null)
                 PlaySound(Audio.UiSound.Hover);
@@ -1661,6 +1684,8 @@ namespace MonoGame.PortableUI.Controls
 
         internal void OnMouseLeave(MouseEventArgs args)
         {
+            if (!IsMouseHovering)
+                return;
             HoverState = HoverStates.NotHovering;
             ClearToolTipState();
             MouseLeave?.Invoke(this, args);
@@ -1889,13 +1914,15 @@ namespace MonoGame.PortableUI.Controls
             ScrollWheelChanged?.Invoke(this, args);
         }
 
+        /// <summary>Lets go of everything pressed on the control and ends its hover (with <see cref="MouseLeave"/>).</summary>
         public void ResetInputs()
         {
             TouchState = TouchStates.Released;
             MouseButtonStates[MouseButton.Left] = ButtonState.Released;
             MouseButtonStates[MouseButton.Middle] = ButtonState.Released;
             MouseButtonStates[MouseButton.Right] = ButtonState.Released;
-            HoverState = HoverStates.NotHovering;
+            if (IsMouseHovering)
+                OnMouseLeave(new MouseEventArgs(Screen?.LastMousePosition ?? new PointF(-1, -1), new List<MouseButton>()));
             ClearToolTipState();
             ChangeVisualState();
         }

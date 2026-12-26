@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **Fix: every `MouseEnter` is followed by exactly one `MouseLeave`, whatever ends the hover.** So far a control was only left when the pointer moved across its edge. One that was disabled lost its hover without the event, for example a button that disables itself when it is clicked, and code that counts both events or closes on leave what it opened on enter was stuck. Now a control is left when
+  - it or one of its parents is disabled, hidden, gone or no longer hit-test visible, or it is taken out of the tree (in the next update, so a handler cannot disturb the change; hiding and showing within a frame raises nothing),
+  - another screen covers it, the popup it is in closes, or a drag or a mouse capture ends somewhere else,
+  - the pointer leaves the list that cuts it off (the half visible last row kept its hover look),
+  - a handler of the same move set `Handled`,
+  - or someone calls `ResetInputs()`.
+- **Fix: no hover without the pointer, and none twice.** A control enabled or shown under a resting pointer is entered without a move. `MouseEnter` came twice for a `ScrollViewer` entered over its scroll bar, scrolling entered disabled and hidden controls, a control in the top left corner of a new screen was left without having been entered, and so was everything a finger moved across. A finger passing a scroll bar no longer lights it up, which also kept an auto-hiding bar from hiding.
+
 ## 0.4.0-alpha.12
 
 Fixes for apps with more than one screen. Keys, gamepad buttons, wheel and pointer no longer reach from one screen into the next, screens below an overlay follow the window, theme, text scale, font and language, and runtime fonts are measured in the scale they are drawn in, also on a `UISurface` and with a `ReferenceSize`.

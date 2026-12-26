@@ -67,15 +67,8 @@ namespace MonoGame.PortableUI
         private Keys[] _pressedKeysBuffer = Array.Empty<Keys>();
         private Keys[] _lastPressedKeysBuffer = Array.Empty<Keys>();
         private int _lastPressedKeyCount;
-        private readonly Func<Control, MouseEventArgs, bool> _mouseEnterPredicate;
         private readonly Func<Control, MouseEventArgs, bool> _mouseMovePredicate;
-        private readonly Func<Control, MouseEventArgs, bool> _mouseLeavePredicate;
-        private readonly Func<Control, MouseEventArgs, bool> _hitTestPredicate;
-        private readonly Func<Control, MouseEventArgs, bool> _hoverEnterPredicate;
-        private readonly Func<Control, MouseEventArgs, bool> _lastPositionPredicate;
-        private static readonly Action<Control, MouseEventArgs> MouseEnterAction = (c, a) => c.OnMouseEnter(a);
         private static readonly Action<Control, MouseEventArgs> MouseMoveAction = (c, a) => c.OnMouseMove(a);
-        private static readonly Action<Control, MouseEventArgs> MouseLeaveAction = (c, a) => c.OnMouseLeave(a);
         private bool _inIslandPostFx;
         private long _appliedThemeVersion = -1;
         private TextMeasure _appliedTextMeasure;
@@ -127,14 +120,9 @@ namespace MonoGame.PortableUI
             _mainGrid.Parent = this;
             _appliedTextMeasure = new TextMeasure(0, MonoGame.PortableUI.ScreenEngine.Instance?.DrawScale ?? 1);
 
-            // Cached once: these read LastMousePosition through `this`, so inline lambdas would
+            // Cached once: it reads LastMousePosition through `this`, so an inline lambda would
             // allocate a fresh closure on every mouse-move frame.
-            _mouseEnterPredicate = (c, a) => c.ClippingRect.Contains(a.Position) && !c.ClippingRect.Contains(LastMousePosition);
             _mouseMovePredicate = (c, a) => c.ClippingRect.Contains(a.Position) && c.ClippingRect.Contains(LastMousePosition);
-            _mouseLeavePredicate = (c, a) => !c.ClippingRect.Contains(a.Position) && c.ClippingRect.Contains(LastMousePosition);
-            _hitTestPredicate = (c, a) => c.ClippingRect.Contains(a.Position);
-            _hoverEnterPredicate = (c, a) => c.ClippingRect.Contains(a.Position) && !c.IsMouseHovering;
-            _lastPositionPredicate = (c, a) => c.ClippingRect.Contains(LastMousePosition);
         }
 
         public bool Initialized { get; set; }
@@ -304,7 +292,7 @@ namespace MonoGame.PortableUI
                 {
                     // While a popup is open only it receives pointer input, so the main tree would
                     // never see the matching MouseLeave and its hover visuals would stick.
-                    LeaveHoveredControls(_mainGrid, CreateHoverSyncArgs());
+                    VisualTreeHelper.LeaveUnreached(_mainGrid, CreateHoverSyncArgs(), reachable: false);
                     _flyOut.NotifyShowing();
                     _flyOut.Parent = this;
                     _flyOut.NotifyShown();
@@ -325,24 +313,61 @@ namespace MonoGame.PortableUI
             return new MouseEventArgs(LastMousePosition, new List<MouseButton>());
         }
 
-        private static void LeaveHoveredControls(Control control, MouseEventArgs args)
-        {
-            var count = control.VisualChildCount;
-            for (var i = 0; i < count; i++)
-                LeaveHoveredControls(control.GetVisualChild(i), args);
-            if (control.IsMouseHovering)
-                control.OnMouseLeave(args);
-        }
-
-        /// <summary>After a popup closes, re-enter the controls under the pointer: the enter
-        /// predicate only fires on crossing an edge, which never happens for a stationary pointer.</summary>
         private bool _hoverStale;
 
         /// <summary>
-        ///     Content moved under a stationary pointer (scrolling, re-layout, recycled list rows):
-        ///     re-evaluate hover on the next update even though the mouse did not move.
+        ///     What a stationary pointer reaches may have changed (scrolling, re-layout, recycled list rows, a control enabled,
+        ///     disabled, shown, hidden or removed), or a drag or a mouse capture ended, which enter and leave nothing: re-evaluate
+        ///     hover on the next update even though the mouse did not move.
         /// </summary>
         internal void MarkHoverStale() => _hoverStale = true;
+
+        /// <summary>Hovered when they were taken out of the tree, where no walk finds them any more.</summary>
+        private readonly List<Control> _detachedHover = new List<Control>();
+
+        /// <summary>
+        ///     A subtree is about to be taken out of the tree: what is hovered in it gets its MouseLeave in the next update.
+        ///     Not at once: a handler could change the very children that are being changed.
+        /// </summary>
+        internal void RememberDetachedHover(Control subtree)
+        {
+            for (var i = subtree.VisualChildCount - 1; i >= 0; i--)
+                RememberDetachedHover(subtree.GetVisualChild(i));
+            if (!subtree.IsMouseHovering)
+                return;
+            _detachedHover.Add(subtree);
+            MarkHoverStale();
+        }
+
+        /// <summary>
+        ///     Leaves what was taken out of the tree while hovered; for a control that is back in it (it only changed its parent)
+        ///     the walks decide. Handlers may take out more controls meanwhile.
+        /// </summary>
+        private void LeaveDetachedControls()
+        {
+            if (_detachedHover.Count == 0)
+                return;
+            var args = CreateHoverSyncArgs();
+            for (var i = 0; i < _detachedHover.Count; i++)
+            {
+                if (!ReferenceEquals(_detachedHover[i].Screen, this))
+                    _detachedHover[i].OnMouseLeave(args);
+            }
+            _detachedHover.Clear();
+        }
+
+        /// <summary>The pointer belongs to another screen now: nothing on this one is hovered any more.</summary>
+        private void LeaveAllControls()
+        {
+            LeaveDetachedControls();
+            var args = CreateHoverSyncArgs();
+            VisualTreeHelper.LeaveUnreached(_mainGrid, args, reachable: false);
+            if (_flyOut is { } flyOut)
+                VisualTreeHelper.LeaveUnreached(flyOut, args, reachable: false);
+            if (_dismissingFlyOut is { } dismissing)
+                VisualTreeHelper.LeaveUnreached(dismissing, args, reachable: false);
+            LeaveAdornersExcept(null, args);
+        }
 
         // Pointer, touch and drag arguments that come every frame are reused (no garbage per frame): an argument object is
         // valid only while its handler runs; a handler that needs a value later copies it (Position is a struct).
@@ -392,26 +417,14 @@ namespace MonoGame.PortableUI
         private void RefreshHoverInPlace(Control content, PointF position)
         {
             var args = ReusePointerArgs(ref _hoverArgs, _hoverButtons, position, null);
-            LeaveControlsNotUnder(content, args);
-            VisualTreeHelper.IterateVisualTree(content, args,
-                (c, a) => c.ClippingRect.Contains(a.Position) && !c.IsMouseHovering,
-                MouseEnterAction, _hitTestPredicate);
+            LeaveAdornersExcept(content, args);
+            VisualTreeHelper.RefreshHover(content, args);
         }
 
-        private static void LeaveControlsNotUnder(Control control, MouseEventArgs args)
-        {
-            var count = control.VisualChildCount;
-            for (var i = 0; i < count; i++)
-                LeaveControlsNotUnder(control.GetVisualChild(i), args);
-            if (control.IsMouseHovering && !control.ClippingRect.Contains(args.Position))
-                control.OnMouseLeave(args);
-        }
-
+        /// <summary>After a popup closes, re-enter the controls under the pointer.</summary>
         private void ResyncMainTreeHover()
         {
-            VisualTreeHelper.IterateVisualTree(_mainGrid, CreateHoverSyncArgs(),
-                (c, a) => c.ClippingRect.Contains(a.Position) && !c.IsMouseHovering,
-                MouseEnterAction, _hitTestPredicate);
+            VisualTreeHelper.EnterReached(_mainGrid, CreateHoverSyncArgs());
         }
 
 
@@ -900,6 +913,7 @@ namespace MonoGame.PortableUI
         internal void OnNavigationFrom(object? sender)
         {
             CancelDrag();
+            LeaveAllControls();
             _visualTreeScratch.Clear();
             VisualTreeHelper.AppendVisualTree(_mainGrid, _visualTreeScratch);
             foreach (var control in _visualTreeScratch)
@@ -1291,16 +1305,6 @@ namespace MonoGame.PortableUI
             spriteBatch.GraphicsDevice.ScissorRectangle = ToScissorRectangle(root.ScissorRect);
             DrawControlBatched(spriteBatch, control, root);
             FlushLayerComposites(spriteBatch);
-        }
-
-        /// <summary>Ends hover on every control of the tree that still shows it (touch input).</summary>
-        private static void ClearHover(Control control)
-        {
-            if (control.IsMouseHovering)
-                control.OnMouseLeave(new MouseEventArgs(new PointF(-1, -1), new List<MouseButton>()));
-            var count = control.VisualChildCount;
-            for (var i = 0; i < count; i++)
-                ClearHover(control.GetVisualChild(i));
         }
 
         private static void RefreshLocalizationForTree(Control control)
@@ -2090,6 +2094,7 @@ namespace MonoGame.PortableUI
             if (_dismissingToolTip != null)
                 UpdateTimersForTree(_dismissingToolTip);
             UpdateAdorners();
+            LeaveDetachedControls();
 
             if (IgnoresInput)
                 return;
@@ -2142,22 +2147,18 @@ namespace MonoGame.PortableUI
                     || (_lastTouchTime is { } touchedAt && (ScreenSystem.TotalTime - touchedAt).TotalMilliseconds < 600)
                     || _mouseAtLastTouch == mousePosition);
             if (pointerIsTouch)
-                ClearHover(content);
+                VisualTreeHelper.LeaveUnreached(content, ReusePointerArgs(ref _hoverArgs, _hoverButtons, new PointF(-1, -1), null), reachable: false);
 
             if (mousePosition != LastMousePosition)
             {
                 if (!RouteCapturedMouseMove(mousePosition, pressedMouseButtons))
                 {
                     var args = ReusePointerArgs(ref _moveArgs, _moveButtons, mousePosition, pressedMouseButtons);
-                    // Enter by hover state, not by crossing an edge: a list row recycled under the
-                    // pointer (reset, then re-used for another item) must hover on the next move
-                    // even though the pointer never left its rectangle.
                     if (!pointerIsTouch)
-                        VisualTreeHelper.IterateVisualTree(content, args, _hoverEnterPredicate, MouseEnterAction, _hitTestPredicate);
+                        VisualTreeHelper.EnterReached(content, args);
                     VisualTreeHelper.IterateVisualTree(content, args, _mouseMovePredicate, MouseMoveAction, null);
-                    VisualTreeHelper.IterateVisualTree(content, args, _mouseLeavePredicate, MouseLeaveAction, _lastPositionPredicate);
-                    if (_hoverStale)
-                        LeaveControlsNotUnder(content, args);
+                    VisualTreeHelper.LeaveUnreached(content, args);
+                    LeaveAdornersExcept(content, args);
                 }
                 LastMousePosition = mousePosition;
                 _hoverStale = false;
@@ -3255,6 +3256,7 @@ namespace MonoGame.PortableUI
             drag.CurrentTarget = null;
             _activeDrag = null;
             drag.Source.ResetInputs();
+            MarkHoverStale();
             if (canceled)
                 drag.RaiseCanceled();
             else
@@ -3273,8 +3275,10 @@ namespace MonoGame.PortableUI
 
         public void ReleaseMouse(Control control)
         {
-            if (_capturedMouseControl == control)
-                _capturedMouseControl = null;
+            if (_capturedMouseControl != control)
+                return;
+            _capturedMouseControl = null;
+            MarkHoverStale();
         }
 
         internal bool RouteCapturedMouseMove(PointF position, List<MouseButton> buttons)

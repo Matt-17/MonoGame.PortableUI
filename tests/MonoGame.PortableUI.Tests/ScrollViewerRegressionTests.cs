@@ -491,6 +491,7 @@ namespace MonoGame.PortableUI.Tests
 
             Assert.AreSame(normalBrush, viewer.CurrentScrollBarBrush);
 
+            viewer.OnMouseEnter(new MouseEventArgs(new PointF(20, 16), new List<MouseButton>()));
             viewer.OnMouseMove(new MouseEventArgs(new PointF(98, 16), new List<MouseButton>()));
 
             Assert.AreSame(hoverBrush, viewer.CurrentScrollBarBrush);
