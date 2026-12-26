@@ -270,7 +270,27 @@ namespace MonoGame.PortableUI.Controls
 
         /// <summary>The theme's text colour for this kind of block (<see cref="PortableTheme.TextColor"/>).</summary>
         protected virtual Color GetThemeTextColor(PortableTheme theme) => theme.TextColor;
-        public Vector2 MeasuredText { get; private set; }
+
+        public Vector2 MeasuredText
+        {
+            get { return _measuredText; }
+            private set
+            {
+                _measuredText = value;
+                _measuredFor = ScreenEngine.For(this)?.DrawScale ?? 1f;
+            }
+        }
+
+        private Vector2 _measuredText;
+        private float _measuredFor = 1f;
+
+        /// <summary>Added to a screen: measures again if the text was measured for an engine of another scale (built before
+        /// it was added to a page on a <see cref="UISurface"/>).</summary>
+        internal void MeasureForThisScreen()
+        {
+            if (ActiveDynamicFont != null && _measuredFor != (ScreenEngine.For(this)?.DrawScale ?? 1f))
+                OnTextScaleChanged();
+        }
 
         private Color _shadowColor = Color.Transparent;
         private Vector2 _shadowOffset = new Vector2(0, 3);
@@ -619,15 +639,29 @@ namespace MonoGame.PortableUI.Controls
         // First line's box plus the baseline distance of each further line.
         private float WrappedHeight(int lines) => lines <= 0 ? 0 : LineHeight + (lines - 1) * LineSpacing;
 
-        private float LineSpacing => ActiveDynamicFont is { } dynamicFont
-            ? dynamicFont.GetLineSpacing(GlyphSize(dynamicFont, out var scale)) * scale
-            : LineHeight;
+        private float LineSpacing
+        {
+            get
+            {
+                using var measure = ScreenEngine.MeasureFor(this);
+                return ActiveDynamicFont is { } dynamicFont
+                    ? dynamicFont.GetLineSpacing(GlyphSize(dynamicFont, out var scale)) * scale
+                    : LineHeight;
+            }
+        }
 
-        private float LineHeight => ActiveDynamicFont is { } dynamicFont
-            ? dynamicFont.GetLineHeight(GlyphSize(dynamicFont, out var scale)) * scale
-            : Font != null
-                ? Font.LineSpacing * FontScale
-                : MeasureText("Ag").Y;
+        private float LineHeight
+        {
+            get
+            {
+                using var measure = ScreenEngine.MeasureFor(this);
+                return ActiveDynamicFont is { } dynamicFont
+                    ? dynamicFont.GetLineHeight(GlyphSize(dynamicFont, out var scale)) * scale
+                    : Font != null
+                        ? Font.LineSpacing * FontScale
+                        : MeasureText("Ag").Y;
+            }
+        }
 
         /// <summary>The lines this block wraps into at <paramref name="availableWidth"/> (tests).</summary>
         internal IReadOnlyList<string> WrappedLinesAt(float availableWidth) => GetWrappedLines(availableWidth);
@@ -880,6 +914,7 @@ namespace MonoGame.PortableUI.Controls
 
         protected Vector2 MeasureText(string text)
         {
+            using var measure = ScreenEngine.MeasureFor(this);
             if (ActiveDynamicFont is { } dynamicFont)
                 return dynamicFont.MeasureString(text ?? "", GlyphSize(dynamicFont, out var scale)) * scale;
             if (Font != null)

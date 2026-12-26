@@ -1,6 +1,7 @@
 using System;
 using System.Threading;
 using MonoGame.PortableUI.Common;
+using MonoGame.PortableUI.Controls;
 
 namespace MonoGame.PortableUI
 {
@@ -13,6 +14,7 @@ namespace MonoGame.PortableUI
         internal static readonly TimeSpan RedrawGrace = TimeSpan.FromMilliseconds(250);
 
         [ThreadStatic] private static ScreenEngine? _drawingEngine;
+        [ThreadStatic] private static ScreenEngine? _measuringEngine;
 
         private int _redrawRequested = 1;
         private readonly AutoResetEvent _wake = new AutoResetEvent(false);
@@ -226,6 +228,27 @@ namespace MonoGame.PortableUI
 
         /// <summary>The engine drawing on this thread right now, or null (brushes remember who drew them).</summary>
         internal static ScreenEngine? DrawingEngine => _drawingEngine;
+
+        /// <summary>Render pixels per layout unit that text is measured for, the same as it is drawn with: those of the
+        /// engine drawing right now, else of the one a control measures for (<see cref="MeasureFor"/>), else of the main one.</summary>
+        internal static float TextPixelsPerUnit => (_drawingEngine ?? _measuringEngine ?? Instance)?.DrawScale ?? 1f;
+
+        /// <summary>Until the result is disposed, text is measured for the engine that shows <paramref name="control"/>:
+        /// a <see cref="UISurface"/> has a scale of its own.</summary>
+        internal static MeasureScope MeasureFor(Control control) => new MeasureScope(For(control));
+
+        internal readonly ref struct MeasureScope
+        {
+            private readonly ScreenEngine? _previous;
+
+            public MeasureScope(ScreenEngine? engine)
+            {
+                _previous = _measuringEngine;
+                _measuringEngine = engine;
+            }
+
+            public void Dispose() => _measuringEngine = _previous;
+        }
 
         private int _seenBrushVersion = Media.Brush.GlobalVersion;
 

@@ -70,8 +70,7 @@ namespace MonoGame.PortableUI
                 return;
             RenderScale = scale;
             RenderOffset = new PointF(0, 0);
-            foreach (var screen in ScreenHistory)
-                screen.InvalidateLayout(true);
+            InvalidateScreens();
         }
 
         /// <summary>True when <see cref="RenderScale"/> is applied by the draw transform (LayoutScale)
@@ -307,8 +306,7 @@ namespace MonoGame.PortableUI
             var keyboardGrew = keyboard > KeyboardInset;
             SafeAreaInsets = insets;
             KeyboardInset = keyboard;
-            foreach (var screen in ScreenHistory)
-                screen.InvalidateLayout(true);
+            InvalidateScreens();
             // Keep the field being typed into visible above the keyboard.
             if (keyboardGrew)
                 ActiveScreen?.RequestBringFocusIntoView();
@@ -535,7 +533,17 @@ namespace MonoGame.PortableUI
         public void SetScreenSize(float width, float height)
         {
             ScreenRect = new Rect(width, height);
-            ActiveScreen?.InvalidateLayout(true);
+            InvalidateScreens();
+        }
+
+        /// <summary>Lays out every screen again, not only the active one: the others are drawn under an overlay, during a
+        /// transition, or once the screens above them are gone.</summary>
+        private void InvalidateScreens()
+        {
+            foreach (var screen in ScreenHistory)
+                screen.InvalidateLayout(true);
+            LeavingScreen?.InvalidateLayout(true);
+            _toasts?.Layer.InvalidateLayout(true);
         }
 
         internal bool ApplyViewportSize(int width, int height)
@@ -582,7 +590,7 @@ namespace MonoGame.PortableUI
             RenderScale = scale;
             RenderOffset = offset;
             ScreenRect = new Rect(logicalWidth, logicalHeight);
-            ActiveScreen?.InvalidateLayout(true);
+            InvalidateScreens();
             ApplyPendingInsets(force: true);
             return true;
         }
@@ -610,7 +618,8 @@ namespace MonoGame.PortableUI
         /// <summary>
         ///     Pushes <paramref name="screen"/> on top of the current one without hiding it (pause
         ///     menu over the HUD, dialogs). The screens below keep being drawn but are frozen: only
-        ///     the top screen updates and receives input. Close it with <see cref="NavigateBack()"/>.
+        ///     the top screen updates and receives input, the others just follow the window size, theme,
+        ///     text scale and language. Close it with <see cref="NavigateBack()"/>.
         /// </summary>
         public void PushOverlay(Screen screen, ScreenTransition transition = ScreenTransition.Fade)
         {
@@ -862,7 +871,6 @@ namespace MonoGame.PortableUI
             RebuildVisibleScreens();
 
             var revealed = ActiveScreen;
-            // Resizes only invalidate the active screen, so the revealed one may be stale.
             revealed?.InvalidateLayout(true);
             if (revealed?.SavedFocus is { } saved)
             {
@@ -1082,6 +1090,7 @@ namespace MonoGame.PortableUI
             CompensateHitch();
             UpdateTransition();
             ApplyPendingInsets(force: false);
+            RefreshFrozenScreens();
             ActiveScreen?.Update();
             UpdateLiveTheme();
             UpdateSharedFlights();
@@ -1089,6 +1098,19 @@ namespace MonoGame.PortableUI
             _toasts?.Update();
             UpdateAccessibility();
             ApplyDiscreteInputToLayerCaches();
+        }
+
+        /// <summary>
+        ///     Screens that are drawn without being updated - under an overlay, or only during a transition - take over a new
+        ///     theme, text scale, font or language too. An options page would otherwise change everything but the HUD below it.
+        /// </summary>
+        private void RefreshFrozenScreens()
+        {
+            var visible = VisibleScreens;
+            for (var i = 0; i < visible.Count - 1; i++)
+                visible[i].ApplyGlobalChanges();
+            CoveredScreen?.ApplyGlobalChanges();
+            LeavingScreen?.ApplyGlobalChanges();
         }
 
         public void ToggleDebugOverlay()

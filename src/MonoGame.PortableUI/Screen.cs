@@ -50,7 +50,8 @@ namespace MonoGame.PortableUI
         // One popup and its two animations serve every tooltip of the screen: showing and hiding one makes no garbage.
         private ToolTipPopup? _toolTipPopup;
         private MonoGame.PortableUI.Animation.Animation? _toolTipIn, _toolTipOut;
-        private long _toolTipPopupThemeVersion, _toolTipPopupTextScaleVersion;
+        private long _toolTipPopupThemeVersion;
+        private TextMeasure _toolTipPopupTextMeasure;
         private readonly List<Control> _visualTreeScratch = new List<Control>();
         // Per call site so nested snapshots (island inside the post-FX pass) never share a buffer.
         private RenderTargetBinding[]? _postFxPreviousTargets;
@@ -77,7 +78,7 @@ namespace MonoGame.PortableUI
         private static readonly Action<Control, MouseEventArgs> MouseLeaveAction = (c, a) => c.OnMouseLeave(a);
         private bool _inIslandPostFx;
         private long _appliedThemeVersion = -1;
-        private long _appliedTextScaleVersion;
+        private TextMeasure _appliedTextMeasure;
         private long _appliedLocalizationVersion;
         private bool _bringFocusIntoView;
 
@@ -124,6 +125,7 @@ namespace MonoGame.PortableUI
                 }
             };
             _mainGrid.Parent = this;
+            _appliedTextMeasure = new TextMeasure(0, MonoGame.PortableUI.ScreenEngine.Instance?.DrawScale ?? 1);
 
             // Cached once: these read LastMousePosition through `this`, so inline lambdas would
             // allocate a fresh closure on every mouse-move frame.
@@ -452,7 +454,7 @@ namespace MonoGame.PortableUI
         {
             _layoutDirty = false;
             _themeRefreshRequested = false;
-            _appliedTextScaleVersion = MonoGame.PortableUI.Text.TextScaling.Version + FontManager.DynamicFontVersion;
+            _appliedTextMeasure = CurrentTextMeasure;
         }
 
         /// <summary>Runs the deferred layout pass if anything invalidated since the last one.
@@ -772,8 +774,9 @@ namespace MonoGame.PortableUI
         {
         }
 
-        private bool _resyncPointerState;
+        private bool _resyncInput;
         private bool _touchFromOtherScreen;
+        private readonly List<Keys> _keysFromOtherScreen = new List<Keys>();
 
         // Controls the last touch-down's preview reached (reused).
         private readonly System.Collections.Generic.List<Control> _previewed = new System.Collections.Generic.List<Control>();
@@ -787,7 +790,7 @@ namespace MonoGame.PortableUI
 
         internal void RaiseNavigatedTo()
         {
-            _resyncPointerState = true;
+            _resyncInput = true;
             OnNavigatedTo();
             NavigatedTo?.Invoke(this, EventArgs.Empty);
         }
@@ -979,13 +982,13 @@ namespace MonoGame.PortableUI
 
         private ToolTipPopup TakeToolTipPopup(Control owner, string text)
         {
-            var textScaleVersion = MonoGame.PortableUI.Text.TextScaling.Version + FontManager.DynamicFontVersion;
+            var textMeasure = CurrentTextMeasure;
             var popup = _toolTipPopup;
             if (popup == null)
             {
                 popup = _toolTipPopup = new ToolTipPopup(text);
                 _toolTipPopupThemeVersion = ThemeVersion.Current;
-                _toolTipPopupTextScaleVersion = textScaleVersion;
+                _toolTipPopupTextMeasure = textMeasure;
             }
             else
             {
@@ -1003,9 +1006,9 @@ namespace MonoGame.PortableUI
                 _toolTipPopupThemeVersion = ThemeVersion.Current;
                 RefreshThemeForTree(popup);
             }
-            if (_toolTipPopupTextScaleVersion != textScaleVersion)
+            if (_toolTipPopupTextMeasure != textMeasure)
             {
-                _toolTipPopupTextScaleVersion = textScaleVersion;
+                _toolTipPopupTextMeasure = textMeasure;
                 RefreshTextScaleForTree(popup);
             }
             return popup;
@@ -1920,6 +1923,60 @@ namespace MonoGame.PortableUI
             }
         }
 
+        /// <summary>What text was measured with. A runtime font measures in the pixels it is drawn with, so another scale
+        /// (a resized window with a <see cref="ScreenEngineOptions.LayoutScale"/>) counts like another font or text scale.</summary>
+        private readonly record struct TextMeasure(long Version, float PixelsPerUnit);
+
+        private TextMeasure CurrentTextMeasure
+            => new TextMeasure(MonoGame.PortableUI.Text.TextScaling.Version + FontManager.DynamicFontVersion, ScreenEngine?.DrawScale ?? 1);
+
+        /// <summary>
+        ///     Takes over what changed for the whole app: theme, text measures, language. Part of every update; a screen that
+        ///     is drawn without being updated gets it from <see cref="ScreenEngine.Update"/>.
+        /// </summary>
+        internal void ApplyGlobalChanges()
+        {
+            var themeVersion = ThemeVersion.Current;
+            // A screen showing an old look keeps it whatever the current theme becomes.
+            if ((_appliedThemeVersion != themeVersion && ThemeOverride == null) || _themeRefreshRequested)
+            {
+                _appliedThemeVersion = themeVersion;
+                ScreenEngine?.InvalidateLayerCaches();
+                _themeRefreshRequested = false;
+                RefreshThemeForTree(_mainGrid);
+                if (_flyOut != null)
+                    RefreshThemeForTree(_flyOut);
+                if (_toolTip != null)
+                    RefreshThemeForTree(_toolTip);
+                RefreshAdorners(theme: true);
+                InvalidateLayout(true);
+            }
+
+            var textMeasure = CurrentTextMeasure;
+            if (_appliedTextMeasure != textMeasure)
+            {
+                _appliedTextMeasure = textMeasure;
+                ScreenEngine?.InvalidateLayerCaches();
+                RefreshTextScaleForTree(_mainGrid);
+                if (_flyOut != null)
+                    RefreshTextScaleForTree(_flyOut);
+                if (_toolTip != null)
+                    RefreshTextScaleForTree(_toolTip);
+                RefreshAdorners(theme: false);
+                InvalidateLayout(true);
+            }
+
+            var localizationVersion = MonoGame.PortableUI.Localization.Localizer.GlobalVersion;
+            if (_appliedLocalizationVersion != localizationVersion)
+            {
+                _appliedLocalizationVersion = localizationVersion;
+                ScreenEngine?.InvalidateLayerCaches();
+                RefreshLocalizationForTree(_mainGrid);
+                if (_flyOut != null)
+                    RefreshLocalizationForTree(_flyOut);
+            }
+        }
+
         internal void Update()
         {
             if (!Initialized)
@@ -1952,16 +2009,17 @@ namespace MonoGame.PortableUI
             // All downstream consumers work in UI space: undo the CRT barrel displacement here.
             var mousePosition = TransformPointerPosition(inputSource.MousePosition);
             var pressedMouseButtons = SnapshotPressedMouseButtons(inputSource.PressedMouseButtons);
-            var resyncing = _resyncPointerState;
-            if (_resyncPointerState)
+            var resyncing = _resyncInput;
+            if (resyncing)
             {
                 // Just became the active screen: a button still held from the press that changed
                 // screens (e.g. the scrim tap closing a modal) is not a new press here, so its
                 // release cannot click whatever lies under the pointer.
-                _resyncPointerState = false;
+                _resyncInput = false;
                 MouseButtonStates[MouseButton.Left] = GetButtonState(pressedMouseButtons, MouseButton.Left);
                 MouseButtonStates[MouseButton.Right] = GetButtonState(pressedMouseButtons, MouseButton.Right);
                 MouseButtonStates[MouseButton.Middle] = GetButtonState(pressedMouseButtons, MouseButton.Middle);
+                TakePointerAsItIs(inputSource, mousePosition);
             }
             // Read touches once per update: TouchPanel.GetState() consumes the press, so a second
             // read in the same frame would only ever see Moved/Released and taps would be lost.
@@ -2005,46 +2063,7 @@ namespace MonoGame.PortableUI
             else
                 content = RouteAdornerPress(hasTouch, touchState.State, touchPosition, mousePosition, pressedMouseButtons) ?? (Control)_mainGrid;
 
-            var themeVersion = ThemeVersion.Current;
-            // A screen showing an old look keeps it whatever the current theme becomes.
-            if ((_appliedThemeVersion != themeVersion && ThemeOverride == null) || _themeRefreshRequested)
-            {
-                _appliedThemeVersion = themeVersion;
-                ScreenEngine?.InvalidateLayerCaches();
-                _themeRefreshRequested = false;
-                RefreshThemeForTree(_mainGrid);
-                if (_flyOut != null)
-                    RefreshThemeForTree(_flyOut);
-                if (_toolTip != null)
-                    RefreshThemeForTree(_toolTip);
-                RefreshAdorners(theme: true);
-                InvalidateLayout(true);
-            }
-
-            // A dynamic-font switch re-measures text exactly like a text scale change.
-            var textScaleVersion = MonoGame.PortableUI.Text.TextScaling.Version + FontManager.DynamicFontVersion;
-            if (_appliedTextScaleVersion != textScaleVersion)
-            {
-                _appliedTextScaleVersion = textScaleVersion;
-                ScreenEngine?.InvalidateLayerCaches();
-                RefreshTextScaleForTree(_mainGrid);
-                if (_flyOut != null)
-                    RefreshTextScaleForTree(_flyOut);
-                if (_toolTip != null)
-                    RefreshTextScaleForTree(_toolTip);
-                RefreshAdorners(theme: false);
-                InvalidateLayout(true);
-            }
-
-            var localizationVersion = MonoGame.PortableUI.Localization.Localizer.GlobalVersion;
-            if (_appliedLocalizationVersion != localizationVersion)
-            {
-                _appliedLocalizationVersion = localizationVersion;
-                ScreenEngine?.InvalidateLayerCaches();
-                RefreshLocalizationForTree(_mainGrid);
-                if (_flyOut != null)
-                    RefreshLocalizationForTree(_flyOut);
-            }
+            ApplyGlobalChanges();
 
             // One coalesced layout pass per frame, before timers/input read control rects.
             PerformLayoutIfDirty();
@@ -2075,8 +2094,8 @@ namespace MonoGame.PortableUI
             if (IgnoresInput)
                 return;
 
-            HandleKeyboardInput(inputSource);
-            HandleGamePadInput(inputSource);
+            HandleKeyboardInput(inputSource, resyncing);
+            HandleGamePadInput(inputSource, resyncing);
 
             if (RoutePinch(touchCollection, content))
             {
@@ -2327,6 +2346,21 @@ namespace MonoGame.PortableUI
         private int _activityHorizontalScrollWheel;
         private GamePadState _activityGamePad;
 
+        /// <summary>
+        ///     Just became the active screen: the wheel and the pointer start from where they are now. Compared with this
+        ///     screen's own last update (zero for a new one), every turn made on other screens would scroll here, and a
+        ///     resting pointer would count as moved - it would take the focus and make the mouse the last used device.
+        ///     After a touch the pointer is where the finger was and hovers nothing until it moves.
+        /// </summary>
+        private void TakePointerAsItIs(IInputSource inputSource, PointF mousePosition)
+        {
+            LastScrollWheelValue = _activityScrollWheel = inputSource.ScrollWheelValue;
+            LastHorizontalScrollWheelValue = _activityHorizontalScrollWheel = inputSource.HorizontalScrollWheelValue;
+            _activityMousePosition = mousePosition;
+            if (ScreenEngine?.LastInputDevice == Haptics.UiInputDevice.Touch)
+                _mouseAtLastTouch = mousePosition;
+        }
+
         /// <summary>Any pointer, wheel, key or gamepad activity asks the engine to draw (OnDemand).</summary>
         private void TrackInputActivity(IInputSource inputSource, PointF mousePosition, int pressedMouseButtonCount, bool hasTouch, TouchLocationState touchState)
         {
@@ -2399,7 +2433,10 @@ namespace MonoGame.PortableUI
             _visualTreeScratch.Clear();
             VisualTreeHelper.AppendVisualTree(control, _visualTreeScratch);
             foreach (var visual in _visualTreeScratch)
+            {
                 visual.RefreshThemeResources();
+                (visual as TextBlock)?.MeasureForThisScreen();
+            }
             _visualTreeScratch.Clear();
         }
 
@@ -2429,13 +2466,16 @@ namespace MonoGame.PortableUI
         private static readonly TimeSpan KeyRepeatInitialDelay = TimeSpan.FromMilliseconds(500);
         private static readonly TimeSpan KeyRepeatInterval = TimeSpan.FromMilliseconds(45);
 
-        private void HandleKeyboardInput(IInputSource inputSource)
+        private void HandleKeyboardInput(IInputSource inputSource, bool resyncing)
         {
             var keyboardState = inputSource.KeyboardState;
             var pressedKeyCount = keyboardState.GetPressedKeyCount();
             if (_pressedKeysBuffer.Length < pressedKeyCount)
                 _pressedKeysBuffer = new Keys[Math.Max(8, pressedKeyCount)];
             keyboardState.GetPressedKeys(_pressedKeysBuffer);
+            if (resyncing)
+                TakeKeysFromOtherScreen(pressedKeyCount);
+            pressedKeyCount = LeaveOutKeysFromOtherScreen(pressedKeyCount);
             var modifiers = GetKeyboardModifiers(keyboardState);
 
             var focusedControl = DropFocusIfNotInteractive();
@@ -2507,6 +2547,42 @@ namespace MonoGame.PortableUI
             }
 
             SwapPressedKeyBuffers(pressedKeyCount);
+        }
+
+        /// <summary>
+        ///     Just became the active screen: keys that are held but did not go down here (the Escape that closed the page
+        ///     above, the Enter that opened this one) stay with the screen they were pressed on. Keys that went down here
+        ///     before the screen was covered remain its own, they only stop repeating.
+        /// </summary>
+        private void TakeKeysFromOtherScreen(int pressedKeyCount)
+        {
+            _repeatKey = Keys.None;
+            for (var i = 0; i < pressedKeyCount; i++)
+            {
+                var key = _pressedKeysBuffer[i];
+                if (Array.IndexOf(_lastPressedKeysBuffer, key, 0, _lastPressedKeyCount) < 0 && !_keysFromOtherScreen.Contains(key))
+                    _keysFromOtherScreen.Add(key);
+            }
+        }
+
+        /// <summary>
+        ///     Takes the keys of another screen out of this update's pressed keys and returns how many are left, so nothing of
+        ///     them - press, repeat, release - happens here. Once let go, a key is an ordinary one again.
+        /// </summary>
+        private int LeaveOutKeysFromOtherScreen(int pressedKeyCount)
+        {
+            for (var i = _keysFromOtherScreen.Count - 1; i >= 0; i--)
+            {
+                var at = Array.IndexOf(_pressedKeysBuffer, _keysFromOtherScreen[i], 0, pressedKeyCount);
+                if (at < 0)
+                {
+                    _keysFromOtherScreen.RemoveAt(i);
+                    continue;
+                }
+                pressedKeyCount--;
+                Array.Copy(_pressedKeysBuffer, at + 1, _pressedKeysBuffer, at, pressedKeyCount - at);
+            }
+            return pressedKeyCount;
         }
 
         /// <summary>
@@ -2791,11 +2867,18 @@ namespace MonoGame.PortableUI
         private TimeSpan _nextGamePadRepeatTime;
         private const float StickThreshold = 0.5f;
 
-        private void HandleGamePadInput(IInputSource inputSource)
+        /// <summary>Gamepad navigation. <paramref name="resyncing"/>: just became the active screen, so the buttons and the
+        /// direction held now were pressed on another one and do nothing here until they are let go or change.</summary>
+        private void HandleGamePadInput(IInputSource inputSource, bool resyncing)
         {
             var pad = inputSource.GamePad;
-            var last = _lastGamePad;
+            var last = resyncing ? pad : _lastGamePad;
             _lastGamePad = pad;
+            if (resyncing)
+            {
+                _gamePadRepeatDirection = GetPadDirection(pad);
+                _nextGamePadRepeatTime = TimeSpan.MaxValue;
+            }
             if (!pad.IsConnected)
             {
                 _gamePadRepeatDirection = null;

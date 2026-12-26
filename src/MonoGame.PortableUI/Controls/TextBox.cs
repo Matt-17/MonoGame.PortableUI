@@ -1789,6 +1789,7 @@ namespace MonoGame.PortableUI.Controls
                 return cache;
             }
 
+            using var measure = ScreenEngine.MeasureFor(this);
             var displayText = GetDisplayText();
             var lines = GetTextLines(Text);
             if (wrapWidth.IsFixed())
@@ -1831,6 +1832,7 @@ namespace MonoGame.PortableUI.Controls
 
         private LineMetric CreateLineMetric(string displayText, TextLine line)
         {
+            using var measure = ScreenEngine.MeasureFor(this);
             var prefixWidths = new float[line.Length + 1];
             for (var i = 0; i < line.Length; i++)
                 prefixWidths[i + 1] = prefixWidths[i] + MeasureCharWidth(displayText[line.Start + i]);

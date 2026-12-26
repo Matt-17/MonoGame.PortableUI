@@ -197,10 +197,16 @@ Arrow keys and the gamepad (`IInputSource.GamePad`: D-pad/stick, A, B, Y, should
 a direction the focused control does not claim via `HandlesDirection` moves focus spatially
 (`Screen.MoveFocus`) and scrolls it into view; Escape/B close the open popup or raise
 `Screen.BackRequested`. Popups opened from keyboard/gamepad take focus and return it on close.
+In its first update after becoming the active one (`_resyncInput`) a screen leaves everything held then to the screen it was pressed on:
+mouse buttons, a finger (`_touchFromOtherScreen`), keys (`_keysFromOtherScreen`: taken out of the pressed keys until let go, so no
+`KeyDown`, repeat or `KeyUp`), gamepad buttons and direction. Wheel and pointer start from where they are (`TakePointerAsItIs`), so they
+neither scroll nor take the focus. Tests that press a key or turn the wheel right after a navigation need one update in between.
 Navigation: `NavigateToScreen` / `PushOverlay` (screens below stay drawn, frozen) with `ScreenTransition` (enum of built-ins) or a
 `ScreenTransitionAnimation` (progress 0..1 sets `ScreenVisual`s of the top screen and the one below; popping runs it
 backwards; a non-overlay push draws the covered screen during the transition, `BelowOnTop` swaps the order; the
 visual moves the screen root and its background);
+Frozen screens still follow what changes for the whole app: a new size lays out every screen (`ScreenEngine.InvalidateScreens`), and
+`RefreshFrozenScreens` runs their `Screen.ApplyGlobalChanges` (theme, text measures, language) before the active screen's update.
 `OnNavigatedTo`/`OnNavigatedFrom` hooks; focus is restored on `NavigateBack`. A screen pushed with a transition is drawn
 once offscreen at rest (half a pixel off, as in motion) at the next `DrawStack` (`WarmUpScreens`); the transition and flights
 are postponed by that draw's time, so first-use costs (glyphs, masks, gradients) land before the first step. The Android demo's
@@ -223,10 +229,12 @@ control's theme (`PortableTheme.Haptics` / `ResolveHaptics()`, era defaults in `
 `engine.Haptics.SetHaptic` overrides it.
 
 **App-wide services** (all on `ScreenEngine` unless noted; screens pick changes up on their next update via
-version counters, never by rebuilding): `TextScaling` (static, text size factor), `Localizer.Default`
+version counters, never by rebuilding, in `Screen.ApplyGlobalChanges`): `TextScaling` (static, text size factor; text is also measured
+again when the engine's `DrawScale` changes, `Screen.TextMeasure`), `Localizer.Default`
 (static, string catalogues; bind with `control.Localize(...)`), `FontManager.DefaultDynamicFont` (UIFont
 backend; a theme's `Typography.ResolveDynamicFont()` - its `DynamicFont` or the TTF registered for its `FontName` via
-`FontManager.RegisterDynamicFont` - overrides it per screen/surface/island; pixel fonts snap to their grid, `PixelFontDetector`), `SafeAreaInsets` (+ `SafeAreaPanel`; without one, the outermost vertical `ScrollViewer` grows its range by the part the keyboard covers, `ScrollsAboveKeyboard`), `OnScreenKeyboard`, `AccessibilityBridge`, `Toasts`,
+`FontManager.RegisterDynamicFont` - overrides it per screen/surface/island; pixel fonts snap to their grid, `PixelFontDetector`. It measures in the
+pixels of the engine that shows the text, so measure through `TextBlock.MeasureText` or inside `ScreenEngine.MeasureFor(control)`), `SafeAreaInsets` (+ `SafeAreaPanel`; without one, the outermost vertical `ScrollViewer` grows its range by the part the keyboard covers, `ScrollsAboveKeyboard`), `OnScreenKeyboard`, `AccessibilityBridge`, `Toasts`,
 `ShowModal`. Platform hooks for Android live in the core's `#if ANDROID` files (`AndroidWindowInsets`,
 `AndroidOnScreenKeyboard`, `AndroidTextScaling`, `AndroidAccessibilityBridge`); they are compiled but not
 device-tested (`AndroidHaptics` is). There is no iOS head. Platform callbacks must go through `InvokeOnGameThread`.

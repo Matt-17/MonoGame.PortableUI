@@ -177,10 +177,9 @@ namespace MonoGame.PortableUI.Text
         // keep their grid.
         private float MeasureRaster() => PixelGrid > 0 ? 1f : DevicePixelsPerUnit();
 
-        // Device pixels per layout unit: the drawing engine's scale, else the main engine's.
         private static float DevicePixelsPerUnit()
         {
-            var scale = ScreenEngine.DrawingEngine?.DrawScale ?? ScreenEngine.Instance?.RenderScale ?? 1f;
+            var scale = ScreenEngine.TextPixelsPerUnit;
             return scale > 0.01f ? scale : 1f;
         }
 

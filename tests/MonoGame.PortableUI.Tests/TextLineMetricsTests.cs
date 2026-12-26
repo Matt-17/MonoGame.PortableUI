@@ -12,7 +12,7 @@ namespace MonoGame.PortableUI.Tests
             => FontStashUIFont.FromData(16, metrics, File.ReadAllBytes(Path.Combine(System.AppContext.BaseDirectory, "Fonts", file)));
 
         [TestInitialize]
-        public void NoEngine() => ScreenEngine.Instance?.Dispose();
+        public void Reset() => FallbackEngine.Reset();
 
         [TestMethod]
         public void Android_lines_round_ascent_and_descent_up_to_whole_pixels()

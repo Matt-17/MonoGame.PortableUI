@@ -1,3 +1,5 @@
+using System;
+using System.IO;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Microsoft.Xna.Framework;
 using MonoGame.PortableUI.Common;
@@ -10,8 +12,106 @@ namespace MonoGame.PortableUI.Tests
     [DoNotParallelize]
     public class DensityScalingTests
     {
+        private sealed class Page : Screen
+        {
+        }
+
+        private static readonly FontStashUIFont Font = FontStashUIFont.FromFiles(16, Path.Combine(AppContext.BaseDirectory, "Fonts", "AtkinsonHyperlegible-Regular.ttf"));
+
         [TestCleanup]
-        public void Cleanup() => TextScaling.Reset();
+        public void Cleanup()
+        {
+            TextScaling.Reset();
+            FontManager.DefaultDynamicFont = null;
+            FallbackEngine.Reset();
+        }
+
+        private static void Step(ScreenEngine engine)
+            => engine.Update(new GameTime(ScreenSystem.TotalTime + TimeSpan.FromMilliseconds(16), TimeSpan.FromMilliseconds(16)));
+
+        private static TextBlock Label(string text) => new TextBlock { Text = text, TextSize = 13, HorizontalAlignment = HorizontalAlignment.Left };
+
+        private static void AssertMeasuredAsDrawn(ScreenEngine engine, TextBlock label)
+        {
+            var drawn = 0f;
+            engine.DrawAs(() => drawn = Label(label.Text).MeasuredText.X);
+            Assert.AreEqual(drawn, label.MeasuredText.X, 0.01f, label.Text);
+        }
+
+        [TestMethod]
+        [DataRow(0.667f)]
+        [DataRow(1.333f)]
+        [DataRow(1.5f)]
+        public void Text_in_a_reference_size_is_measured_as_it_is_drawn(float scale)
+        {
+            using var game = new Game();
+            FontManager.DefaultDynamicFont = Font;
+            var engine = ScreenEngine.Initialize(game, new ScreenEngineOptions { AddComponentToGame = false, ReferenceSize = new PointF(400, 300) });
+            engine.ApplyViewportSize((int)(400 * scale), (int)(300 * scale));
+            var label = Label("Take your time to look around");
+            engine.NavigateToScreen(new Page { Content = label });
+            Step(engine);
+
+            AssertMeasuredAsDrawn(engine, label);
+        }
+
+        [TestMethod]
+        [DataRow(1f, 1.25f)]
+        [DataRow(1.5f, 1f)]
+        [DataRow(1.5f, 0.667f)]
+        public void Text_on_a_surface_is_measured_as_the_surface_draws_it(float windowScale, float surfaceScale)
+        {
+            using var game = new Game();
+            FontManager.DefaultDynamicFont = Font;
+            ScreenEngine.Initialize(game, new ScreenEngineOptions { AddComponentToGame = false, LayoutScale = windowScale }).ApplyViewportSize(600, 450);
+            using var surface = ScreenEngine.CreateSurfaceEngine(game, new ScreenEngineOptions { AddComponentToGame = false });
+            surface.SetScreenSize(400, 300);
+            surface.SetNativeRenderScale(surfaceScale);
+            var label = Label("Level 12");
+            var panel = new StackPanel();
+            panel.AddChild(label);
+            surface.NavigateToScreen(new Page { Content = panel });
+            Step(surface);
+            AssertMeasuredAsDrawn(surface, label);
+
+            label.Text = "Take your time to look around";
+            AssertMeasuredAsDrawn(surface, label);
+
+            var later = Label("Settings saved");
+            panel.AddChild(later);
+            Step(surface);
+            AssertMeasuredAsDrawn(surface, later);
+
+            surface.SetNativeRenderScale(2);
+            Step(surface);
+            AssertMeasuredAsDrawn(surface, label);
+            AssertMeasuredAsDrawn(surface, later);
+        }
+
+        [TestMethod]
+        public void The_caret_of_a_text_box_on_a_surface_stands_where_the_text_is_drawn()
+        {
+            using var game = new Game();
+            FontManager.DefaultDynamicFont = Font;
+            ScreenEngine.Initialize(game, new ScreenEngineOptions { AddComponentToGame = false });
+            using var surface = ScreenEngine.CreateSurfaceEngine(game, new ScreenEngineOptions { AddComponentToGame = false });
+            surface.SetScreenSize(400, 300);
+            surface.SetNativeRenderScale(1.333f);
+            var box = new TextBox { Text = "Take your time", TextSize = 13 };
+            surface.NavigateToScreen(new Page { Content = box });
+            Step(surface);
+
+            var drawn = 0f;
+            surface.DrawAs(() =>
+            {
+                foreach (var character in box.Text)
+                    drawn += Font.MeasureString(character.ToString(), 13).X;
+            });
+
+            Assert.IsTrue(box.TryGetCaretPoint(0, out var start, out _));
+            Assert.IsTrue(box.TryGetCaretPoint(box.Text.Length, out var end, out _));
+            Assert.AreEqual(drawn, end.X - start.X, 0.01f);
+        }
 
         [TestMethod]
         public void Layout_scale_lays_out_in_density_independent_units()

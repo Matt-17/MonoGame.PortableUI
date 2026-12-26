@@ -37,7 +37,7 @@ namespace MonoGame.PortableUI.Tests
             engine.NavigateBack();
 
             Assert.AreSame(first, engine.ActiveScreen);
-            Assert.AreEqual(1, first.LayoutInvalidations);
+            Assert.IsTrue(first.LayoutInvalidations > 0);
         }
 
         [TestMethod]
