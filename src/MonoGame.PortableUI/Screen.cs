@@ -130,7 +130,8 @@ namespace MonoGame.PortableUI
         /// <summary>
         ///     Game-menu focus: moving the pointer over a focusable control focuses it, so pointer and
         ///     keyboard/gamepad drive one selection. The hover look merges into the focused look (no second
-        ///     highlight) and the focus visual shows for pointer focus too. Default false (desktop behaviour).
+        ///     highlight) and the focus visual shows for pointer focus too. A text box still waits for a click.
+        ///     Default false (desktop behaviour).
         /// </summary>
         public bool FocusFollowsPointer { get; set; }
 
@@ -354,6 +355,13 @@ namespace MonoGame.PortableUI
                     _detachedHover[i].OnMouseLeave(args);
             }
             _detachedHover.Clear();
+        }
+
+        /// <summary>A control that was taken out of the tree has no screen any more to close its tooltip on.</summary>
+        private void CloseDetachedToolTip()
+        {
+            if (_toolTipOwner is { } owner && !ReferenceEquals(owner.Screen, this))
+                ClearToolTip();
         }
 
         /// <summary>The pointer belongs to another screen now: nothing on this one is hovered any more.</summary>
@@ -914,6 +922,7 @@ namespace MonoGame.PortableUI
         {
             CancelDrag();
             LeaveAllControls();
+            FinishDismissals();
             _visualTreeScratch.Clear();
             VisualTreeHelper.AppendVisualTree(_mainGrid, _visualTreeScratch);
             foreach (var control in _visualTreeScratch)
@@ -1064,12 +1073,36 @@ namespace MonoGame.PortableUI
                 .OnCompleted(() => _dismissingToolTip = null)).Start();
         }
 
+        /// <summary>A covered screen is frozen: what is fading out would stay on it until the screen is back.</summary>
+        private void FinishDismissals()
+        {
+            _toolTipOut?.Cancel();
+            _dismissingToolTip = null;
+            FinishDismissedFlyOut();
+        }
+
+        private void FinishDismissedFlyOut()
+        {
+            if (_dismissingFlyOut is not { } flyOut)
+                return;
+            var contextMenu = _dismissingContextMenu;
+            _dismissingFlyOut = null;
+            _dismissingContextMenu = null;
+            flyOut.Parent = null;
+            flyOut.Dispose();
+            flyOut.NotifyDismissed();
+            contextMenu?.OnClosed();
+        }
+
         internal bool IsToolTipVisibleFor(Control owner)
         {
             return _toolTipOwner == owner && _toolTip != null;
         }
 
         internal Rect ToolTipRect => _toolTip?.BoundingRect ?? Rect.Empty;
+
+        /// <summary>Whether a tooltip, menu or dropdown is on the screen, also while it fades out.</summary>
+        internal bool IsPopupDrawn => (_toolTip ?? _dismissingToolTip) != null || (_flyOut ?? _dismissingFlyOut) != null;
 
         private void UpdateToolTipLayout()
         {
@@ -2099,6 +2132,7 @@ namespace MonoGame.PortableUI
                 UpdateTimersForTree(_dismissingToolTip);
             UpdateAdorners();
             LeaveDetachedControls();
+            CloseDetachedToolTip();
 
             if (IgnoresInput)
                 return;
@@ -3339,16 +3373,8 @@ namespace MonoGame.PortableUI
             flyOut.NotifyDismissing();
             AnimateFlyOutOut(flyOut, animationStyle, () =>
             {
-                if (_dismissingFlyOut != flyOut)
-                    return;
-
-                flyOut.Parent = null;
-                flyOut.Dispose();
-                flyOut.NotifyDismissed();
-                contextMenu?.OnClosed();
-                _dismissingFlyOut = null;
-                if (_dismissingContextMenu == contextMenu)
-                    _dismissingContextMenu = null;
+                if (_dismissingFlyOut == flyOut)
+                    FinishDismissedFlyOut();
             });
         }
 

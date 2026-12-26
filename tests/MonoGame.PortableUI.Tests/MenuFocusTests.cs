@@ -134,6 +134,35 @@ namespace MonoGame.PortableUI.Tests
         }
 
         [TestMethod]
+        public void A_text_box_is_focused_by_a_click_and_not_by_the_passing_pointer()
+        {
+            using var menu = new Menu();
+            var name = new TextBox { Width = 200, Height = 40, HorizontalAlignment = HorizontalAlignment.Left };
+            var note = new TextBox { Width = 200, Height = 40, HorizontalAlignment = HorizontalAlignment.Left };
+            var panel = (StackPanel)menu.Screen.Content!;
+            panel.AddChild(name);
+            panel.AddChild(note);
+            name.Focus();
+            menu.Step();
+
+            var place = new PointF(note.ClippingRect.Left + 10, note.ClippingRect.Top + 20);
+            menu.Input.SetPointer(place);
+            menu.Step();
+            menu.Input.SetPointer(new PointF(place.X + 5, place.Y));
+            menu.Step();
+            Assert.AreSame(name, menu.Engine.FocusedControl, "the pointer only passed");
+
+            menu.Input.SetPointer(place, true);
+            menu.Step();
+            menu.Input.SetPointer(place);
+            menu.Step();
+            Assert.AreSame(note, menu.Engine.FocusedControl, "clicked");
+
+            menu.PointAt(0);
+            Assert.AreSame(menu.Entries[0], menu.Engine.FocusedControl, "an entry still takes the focus");
+        }
+
+        [TestMethod]
         public void Without_the_option_hover_neither_focuses_nor_merges()
         {
             using var menu = new Menu(followPointer: false);

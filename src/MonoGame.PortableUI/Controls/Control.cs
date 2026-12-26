@@ -194,11 +194,15 @@ namespace MonoGame.PortableUI.Controls
         /// (<see cref="PortableUI.Screen.FocusFollowsPointer"/>).</summary>
         protected bool ShowsHoverLook => HoverState == HoverStates.Hovering && Screen is not { FocusFollowsPointer: true };
 
+        /// <summary>Whether the pointer focuses the control by moving over it where
+        /// <see cref="PortableUI.Screen.FocusFollowsPointer"/> is on.</summary>
+        internal virtual bool TakesFocusFromHover => true;
+
         // FocusFollowsPointer: the pointer selects the focusable control under it. Events bubble from the
         // innermost control, so a focusable container never takes focus from a focusable child.
         private void FocusFromPointer()
         {
-            if (!IsFocusable || !IsEffectiveTabStop || !IsEffectivelyInteractive)
+            if (!TakesFocusFromHover || !IsFocusable || !IsEffectiveTabStop || !IsEffectivelyInteractive)
                 return;
             if (ScreenEngine.For(this) is not { } engine)
                 return;
@@ -1523,6 +1527,12 @@ namespace MonoGame.PortableUI.Controls
         /// <summary>Device pixels per layout unit when <see cref="ScreenEngineOptions.UseLayoutRounding"/> is on, else 0.</summary>
         private float LayoutRoundingScale
             => (Screen?.ScreenEngine ?? ScreenEngine.Instance) is { Options.UseLayoutRounding: true } engine ? engine.RenderScale : 0;
+
+        /// <summary>
+        ///     What layout rounding can add to or take from the width of a control inside others that are sized to it, in layout
+        ///     units: half a pixel for a padding and up to one more for the next control around it.
+        /// </summary>
+        private protected float RoundingSlack => LayoutRoundingScale is > 0 and var scale ? 2 / scale : 0.01f;
 
         // Whole device pixels (layout units in, layout units out); NaN and infinity pass through.
         private static float RoundToPixels(float value, float scale)

@@ -616,6 +616,11 @@ namespace MonoGame.PortableUI.Controls
             base.UpdateLayout(rect);
             if (TextWrapping == TextWrapping.NoWrap || Width.IsFixed() || IsGone || !WrapsToArrangedWidth)
                 return;
+            // A parent sized to this block (a left-aligned button around its label) offers the width the block asked for,
+            // rounded to pixels. That is no limit: taken for one, it pushed the last word down, made the block narrower
+            // with every pass and kept a longer text at the width of the old one.
+            if (Math.Abs(rect.Width - Measure().Width) <= RoundingSlack)
+                return;
             // The slot the parent offers, not the aligned rect: a left-aligned label is arranged only as
             // wide as its longest line, which would shrink the wrap width pass after pass.
             var available = rect.Width - Margin.Horizontal;
@@ -973,9 +978,10 @@ namespace MonoGame.PortableUI.Controls
         ///     The width the drawn lines wrap at: the one layout measured them for (the slot, a fixed width), not
         ///     the aligned rect. A left-aligned label's rect ends at its longest line, and pixel rounding can make
         ///     it a fraction narrower than that line, which pushed the last word into a line nobody made room for.
+        ///     Without any limit layout measured the text unwrapped.
         /// </summary>
         internal float DrawWrapWidth(Rect rect)
-            => TryGetWrapMeasureWidth(out var width) ? width : rect.Width / RenderScale.X;
+            => TryGetWrapMeasureWidth(out var width) ? width : Math.Max(rect.Width / RenderScale.X, MeasuredText.X);
 
         private void DrawWrapped(SpriteBatch spriteBatch, Rect rect)
         {

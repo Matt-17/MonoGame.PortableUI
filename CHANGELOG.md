@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Fix: the tooltip of a control closes when the control is taken out of the tree.** It stayed on the screen, for example when a key changed the page while the pointer rested on a button of the old one, until another tooltip or a menu opened.
+- **Fix: a tooltip or a menu that is closing does not stay on a covered screen.** A screen under another one is frozen, and so was the fading of its popups: the tooltip of the button that opened a dialog, or the menu whose item did, stood beside the dialog until it was closed. They are gone at once now, and `ContextMenu.Closed` is raised then.
+- **Fix: with `FocusFollowsPointer` the pointer no longer focuses a `TextBox` by passing over it.** It took the caret out of the field being typed in, and opened an on-screen keyboard. A text box is focused by a click, a tap or a key; buttons and other controls follow the pointer as before.
+- **Fix: a wrapping label in a parent that is sized to it wraps only where it has to.** With `UseLayoutRounding` a left-aligned button ended a fraction of a pixel before its label, which then broke its line although there was room, and again in later passes. A longer text was wrapped at the width of the old one, with and without rounding. The parent grows with it now, up to the `MaxWidth` of the label.
+
 ## 0.4.0-alpha.14
 
 Every line shows in every layout scale now. Borders, rules, tracks and the frames that brushes draw are at least one device pixel wide and closed on all four sides, rows no longer cover the frame of their list, and focus rings, hovered and disabled looks follow the shape of the control.

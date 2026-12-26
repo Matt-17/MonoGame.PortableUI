@@ -206,6 +206,9 @@ namespace MonoGame.PortableUI.Controls
         // focused look alone, like Android's and iOS's.
         internal override bool ShowsFocusVisualForPointer => ScreenEngine.For(this)?.LastInputDevice != Haptics.UiInputDevice.Touch;
 
+        // Passing over a field neither takes the caret out of the one being typed in nor opens a keyboard.
+        internal override bool TakesFocusFromHover => false;
+
         protected override ControlStyle? GetThemeStyle(PortableTheme theme)
         {
             return theme.TextBox;

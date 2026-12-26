@@ -125,6 +125,66 @@ namespace MonoGame.PortableUI.Tests
         }
 
         [TestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
+        public void The_tooltip_of_a_button_taken_out_of_the_tree_closes(bool isWholeContent)
+        {
+            var button = CreateButton();
+            button.ToolTip = "Up one floor";
+            var panel = CreatePanel(button);
+            using var stage = new Stage(panel);
+            stage.Point(OnButton);
+            stage.Tick(100);
+            Assert.IsTrue(stage.Screen.IsToolTipVisibleFor(button), "shown while the pointer rests");
+
+            if (isWholeContent)
+                stage.Screen.Content = null;
+            else
+                panel.Children.Remove(button);
+            stage.Tick();
+            Assert.IsFalse(stage.Screen.IsToolTipVisibleFor(button), "closed with its button");
+        }
+
+        [TestMethod]
+        public void A_covered_screen_does_not_keep_a_tooltip_that_was_fading_out()
+        {
+            var button = CreateButton();
+            button.ToolTip = "Up one floor";
+            using var stage = new Stage(CreatePanel(button));
+            stage.Point(OnButton);
+            stage.Tick(100);
+            Assert.IsTrue(stage.Screen.IsPopupDrawn, "shown while the pointer rests");
+
+            stage.Engine.PushOverlay(new TestScreen { Content = new Grid(), InputSource = stage.Input });
+            Assert.IsFalse(stage.Screen.IsPopupDrawn, "the screen is frozen from here on");
+            stage.Tick();
+
+            stage.Engine.NavigateBack(null);
+            stage.Tick(100);
+            Assert.IsTrue(stage.Screen.IsToolTipVisibleFor(button), "back under the pointer it shows again");
+        }
+
+        [TestMethod]
+        public void A_covered_screen_does_not_keep_a_menu_that_was_closing()
+        {
+            var button = CreateButton();
+            using var stage = new Stage(CreatePanel(button));
+            var menu = new ContextMenu();
+            menu.Items.Add(new MenuItem("Delete", null));
+            var closed = 0;
+            menu.Closed += (_, _) => closed++;
+            stage.Screen.CreateContextMenu(OnButton, menu, false);
+            stage.Tick(30);
+            Assert.IsTrue(stage.Screen.IsPopupDrawn, "open");
+
+            stage.Screen.ClearFlyOut();
+            stage.Engine.PushOverlay(new TestScreen { Content = new Grid(), InputSource = stage.Input });
+            Assert.IsFalse(stage.Screen.IsPopupDrawn, "the screen is frozen from here on");
+            stage.Tick(30);
+            Assert.AreEqual(1, closed);
+        }
+
+        [TestMethod]
         public void A_button_enabled_again_under_a_resting_pointer_is_entered_once()
         {
             var button = CreateButton();
