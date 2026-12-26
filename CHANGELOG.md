@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.4.0-alpha.13
+
+Hover is dependable now: `MouseEnter` and `MouseLeave` always come in pairs, also when a hovered control is disabled, hidden, removed, scrolled away or covered. Nothing is hovered without the pointer or entered twice any more.
+
 - **Fix: every `MouseEnter` is followed by exactly one `MouseLeave`, whatever ends the hover.** So far a control was only left when the pointer moved across its edge. One that was disabled lost its hover without the event, for example a button that disables itself when it is clicked, and code that counts both events or closes on leave what it opened on enter was stuck. Now a control is left when
   - it or one of its parents is disabled, hidden, gone or no longer hit-test visible, or it is taken out of the tree (in the next update, so a handler cannot disturb the change; hiding and showing within a frame raises nothing),
   - another screen covers it, the popup it is in closes, or a drag or a mouse capture ends somewhere else,
