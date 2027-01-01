@@ -127,6 +127,9 @@ namespace MonoGame.PortableUI.Controls
 
         public object? Tag { get; set; }
 
+        /// <summary>Where the tooltip appears: at the pointer (default) or centred on one side of the control.</summary>
+        public ToolTipPlacement ToolTipPlacement { get; set; }
+
         public string? ToolTip
         {
             get { return _toolTip; }
@@ -235,7 +238,10 @@ namespace MonoGame.PortableUI.Controls
                     // The resolved theme is cached per global ThemeVersion only; moving a subtree
                     // into or between ThemeIslands must re-resolve it and re-seed its snapshots.
                     InvalidateResolvedTheme(this);
-                    (value as Screen ?? (value as Control)?.Screen)?.RequestThemeRefresh();
+                    // A subtree that already fits needs no refresh: a scrolled list takes rows out and back in with every
+                    // layout pass, and the pass that the refresh asks for did it again, forever.
+                    if ((value as Screen ?? (value as Control)?.Screen) is { } screen && NeedsThemeRefresh(this))
+                        screen.RequestThemeRefresh();
                 }
             }
         }
@@ -246,6 +252,20 @@ namespace MonoGame.PortableUI.Controls
             var count = control.VisualChildCount;
             for (var i = 0; i < count; i++)
                 InvalidateResolvedTheme(control.GetVisualChild(i));
+        }
+
+        /// <summary>Whether the screen's refresh would change something: another theme, or text measured for another scale.</summary>
+        private static bool NeedsThemeRefresh(Control control)
+        {
+            if (!ReferenceEquals(control._appliedTheme, control.ResolveTheme()) || control is TextBlock { IsMeasuredForThisScreen: false })
+                return true;
+            var count = control.VisualChildCount;
+            for (var i = 0; i < count; i++)
+            {
+                if (NeedsThemeRefresh(control.GetVisualChild(i)))
+                    return true;
+            }
+            return false;
         }
 
         private bool IsSelfOrAncestorOf(Control control)
@@ -1502,8 +1522,12 @@ namespace MonoGame.PortableUI.Controls
             if (_suppressUpdate)
                 return;
 
+            // A collapsed control takes no room, whatever MinWidth or MinHeight says.
             if (IsGoneShown)
-                BoundingRect = Rect.Empty;
+            {
+                BoundingRect = ClippingRect = new Rect(rect.Left, rect.Top, 0, 0);
+                return;
+            }
 
             // Arranging a root (no parent control) starts a new layout pass: measures cached in
             // earlier passes expire, so state changes that never invalidated are still picked up.
@@ -1653,7 +1677,8 @@ namespace MonoGame.PortableUI.Controls
                     if (rect.Width.IsFixed()) offset.X += rect.Width - measuredSize.Width;
                     break;
             }
-            measuredSize = ApplyConstraints(measuredSize);
+            // The limits hold for the control itself, like in MeasureLayout: its margin comes on top.
+            measuredSize = ApplyConstraints(measuredSize - Margin) + Margin;
             return new Rect(offset, measuredSize);
         }
 
@@ -2165,12 +2190,16 @@ namespace MonoGame.PortableUI.Controls
         protected internal virtual void OnGotFocus(GotFocusEventArgs args)
         {
             InvalidateLayout(false); // focus ring
+            // Whoever walks the controls with the keyboard has no pointer to ask for the explanation with.
+            if (HasToolTip && GetOptions().ToolTipOnKeyboardFocus && ScreenEngine.For(this)?.KeyboardNavigationActive == true)
+                ShowToolTip(new PointF(ClippingRect.Left, ClippingRect.Bottom));
             GotFocus?.Invoke(this, args);
         }
 
         protected internal virtual void OnLostFocus(LostFocusEventArgs args)
         {
             InvalidateLayout(false);
+            Screen?.ClearToolTip(this);
             LostFocus?.Invoke(this, args);
         }
 

@@ -120,6 +120,34 @@ namespace MonoGame.PortableUI.Tests
         }
 
         [TestMethod]
+        public void A_margin_comes_on_top_of_the_limits_when_arranged_too()
+        {
+            var inner = new Border { Width = 200, Height = 20, MaxWidth = 100, Margin = new Thickness(10), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
+            var grid = new Grid();
+            grid.AddChild(inner);
+
+            grid.UpdateLayout(new Rect(0, 0, 300, 100));
+
+            Assert.AreEqual(100, inner.ClippingRect.Width, 0.001f);
+            Assert.AreEqual(10, inner.ClippingRect.Left, 0.001f);
+        }
+
+        [TestMethod]
+        public void A_gone_control_takes_no_room_whatever_its_least_size_is()
+        {
+            var gone = new Border { MinWidth = 90, MinHeight = 40, IsGone = true };
+            var next = new Border { Width = 50, Height = 20 };
+            var row = new StackPanel { Orientation = Orientation.Horizontal };
+            row.AddChild(gone);
+            row.AddChild(next);
+
+            row.UpdateLayout(new Rect(0, 0, 300, 100));
+
+            Assert.AreEqual(0, gone.BoundingRect.Width, 0.001f);
+            Assert.AreEqual(0, next.BoundingRect.Left, 0.001f);
+        }
+
+        [TestMethod]
         public void Grid_handles_auto_star_and_absolute_definitions()
         {
             var grid = new Grid

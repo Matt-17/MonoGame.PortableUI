@@ -1111,10 +1111,23 @@ namespace MonoGame.PortableUI
 
             var options = ScreenEngine?.Options ?? DefaultOptions;
             var size = _toolTip.MeasureLayout();
-            var position = _toolTipAnchorPosition + options.ToolTipOffset;
-            var preferredRect = new Rect(position, size);
+            var preferredRect = _toolTipOwner is { ToolTipPlacement: not ToolTipPlacement.Pointer } owner
+                ? BesideOwner(owner, size, options.ToolTipGap, options.ToolTipScreenPadding)
+                : new Rect(_toolTipAnchorPosition + options.ToolTipOffset, size);
             var layoutRect = ClampPopupRect(preferredRect, ScreenRect, options.ToolTipScreenPadding);
             _toolTip.UpdateLayout(layoutRect);
+        }
+
+        /// <summary>Centred above or below the owner, on the other side where the wanted one has no room.</summary>
+        private Rect BesideOwner(Control owner, Size size, float gap, float padding)
+        {
+            var box = owner.ClippingRect + owner.GetInkOverflow();
+            var above = box.Top - gap - size.Height;
+            var below = box.Bottom + gap;
+            var top = owner.ToolTipPlacement == ToolTipPlacement.Above
+                ? above >= padding ? above : below
+                : below + size.Height <= ScreenRect.Height - padding ? below : above;
+            return new Rect(box.Left + (box.Width - size.Width) / 2, top, size.Width, size.Height);
         }
 
         private bool _drawingSharedFlights;
@@ -2347,6 +2360,31 @@ namespace MonoGame.PortableUI
         ///     Maps a raw pointer position to UI space: undoes window scaling, then the display's
         ///     curvature (the only barrel there is — themes cannot curve the picture).
         /// </summary>
+        /// <summary>
+        ///     The topmost control at a place in the layout that takes the pointer: a button, or anything with a background.
+        ///     Panels and labels without one let it through, as does everything hidden, disabled or not hit-test visible.
+        ///     Tells a game whether a click belongs to the interface or to the world behind it.
+        /// </summary>
+        public Control? GetControlAt(PointF position)
+        {
+            return Find(FlyOut ?? (Control)_mainGrid, position);
+
+            static Control? Find(Control control, PointF position)
+            {
+                if (control.IsGone || !control.IsVisible || !control.IsEnabled || !control.IsHitTestVisible)
+                    return null;
+                var inside = control.ClippingRect.Contains(position);
+                if (!inside && control.ClipsDescendants)
+                    return null;
+                for (var i = control.VisualChildCount - 1; i >= 0; i--)
+                {
+                    if (Find(control.GetVisualChild(i), position) is { } child)
+                        return child;
+                }
+                return inside && (control is Button || control.BackgroundBrush != null) ? control : null;
+            }
+        }
+
         private PointF TransformPointerPosition(PointF position)
         {
             // Pointer devices report window pixels; the UI lives in logical space when the frame is

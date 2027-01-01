@@ -41,6 +41,24 @@ namespace MonoGame.PortableUI.Tests
         }
 
         [TestMethod]
+        public void A_disabled_parent_disables_everything_in_it()
+        {
+            using var game = new Game();
+            var clicks = 0;
+            var button = new Button { Text = "Load" };
+            button.Click += (_, _) => clicks++;
+            var page = new StackPanel { Children = { new Border { Content = button } } };
+            page.IsEnabled = false;
+            var node = AccessibilityTree.Describe(button)!;
+            Assert.IsTrue(node.Has(AccessibilityStates.Disabled));
+            Assert.AreEqual(AccessibilityActions.None, node.Actions);
+            Assert.IsFalse(AccessibilityTree.PerformAction(button, AccessibilityActions.Activate));
+            page.IsEnabled = true;
+            Assert.IsTrue(AccessibilityTree.PerformAction(button, AccessibilityActions.Activate));
+            Assert.AreEqual(1, clicks);
+        }
+
+        [TestMethod]
         public void Controls_map_to_roles_labels_values_and_states()
         {
             using var game = new Game();
@@ -116,6 +134,23 @@ namespace MonoGame.PortableUI.Tests
             Assert.AreEqual(AccessibilityRole.List, nodes[0].Role);
             Assert.AreEqual("ListItem \"Slot 2\" [Selected]", nodes[2].ToString());
             Assert.IsFalse(nodes[1].Has(AccessibilityStates.Selected));
+        }
+
+        [TestMethod]
+        public void A_tooltip_explains_its_control_and_an_app_can_add_states()
+        {
+            using var game = new Game();
+            var tab = new Button { Text = "Plains", ToolTip = "Sixteen people" };
+            tab.Accessibility.States = AccessibilityStates.Selected;
+            var told = new Button { Text = "Ocean", ToolTip = "Seen" };
+            told.Accessibility.Hint = "Heard";
+            var (_, screen) = Show(game, new StackPanel { Children = { tab, told } });
+
+            var nodes = AccessibilityTree.Build(screen);
+
+            Assert.AreEqual("Sixteen people", nodes[0].Hint);
+            Assert.IsTrue(nodes[0].Has(AccessibilityStates.Selected));
+            Assert.AreEqual("Heard", nodes[1].Hint);
         }
 
         [TestMethod]

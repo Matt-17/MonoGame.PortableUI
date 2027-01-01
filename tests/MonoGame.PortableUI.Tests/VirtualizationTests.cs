@@ -45,6 +45,34 @@ namespace MonoGame.PortableUI.Tests
         }
 
         [TestMethod]
+        public void A_scrolled_list_comes_to_rest()
+        {
+            FallbackEngine.Reset();
+            using var game = new Game();
+            var engine = ScreenEngine.Initialize(game, new ScreenEngineOptions { AddComponentToGame = false });
+            engine.SetScreenSize(400, 300);
+            var list = new ListBox { Width = 200, Height = 60, ItemHeight = 20 };
+            for (var i = 0; i < 12; i++)
+                list.Items.Add($"Item {i}");
+            engine.NavigateToScreen(new TestScreen { Content = new StackPanel { Children = { list } } });
+            engine.Update(new GameTime());
+
+            list.SelectedIndex = 5;
+            list.ScrollSelectedIntoView();
+            for (var i = 0; i < 3; i++)
+                engine.Update(new GameTime());
+            var rows = list.ItemButtons.ToArray();
+            engine.Update(new GameTime());
+
+            Assert.AreEqual(0, engine.LayoutPassesThisFrame, "nothing changed any more");
+            CollectionAssert.AreEqual(rows, list.ItemButtons.ToArray(), "rows keep their items");
+        }
+
+        private sealed class TestScreen : Screen
+        {
+        }
+
+        [TestMethod]
         public void Keyboard_paging_and_end_work_on_a_virtualized_list()
         {
             var list = CreateLongList(500, out _);

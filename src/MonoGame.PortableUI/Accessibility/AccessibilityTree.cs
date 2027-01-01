@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text;
+using MonoGame.PortableUI.Common;
 using MonoGame.PortableUI.Controls;
 
 namespace MonoGame.PortableUI.Accessibility
@@ -26,13 +27,15 @@ namespace MonoGame.PortableUI.Accessibility
         {
             if (screen == null)
                 throw new ArgumentNullException(nameof(screen));
-            return Build(screen.AccessibilityRoot);
+            return Build(screen.AccessibilityRoot, screen.ScreenEngine != null ? screen.ScreenRect : null);
         }
 
-        public static IReadOnlyList<AccessibilityNode> Build(Control root)
+        public static IReadOnlyList<AccessibilityNode> Build(Control root) => Build(root, null);
+
+        private static IReadOnlyList<AccessibilityNode> Build(Control root, Rect? visible)
         {
             var collected = new List<AccessibilityNode>();
-            Collect(root, collected);
+            Collect(root, collected, visible, inScrollViewer: false);
             // Stable: explicit TabIndex first, everything else keeps tree order.
             return collected
                 .Select((node, sequence) => (node, sequence))
@@ -57,6 +60,10 @@ namespace MonoGame.PortableUI.Accessibility
             if (!string.IsNullOrEmpty(overrides?.Label))
                 label = overrides!.Label!;
 
+            states |= overrides?.States ?? AccessibilityStates.None;
+            if (control is TextBox { IsReadOnly: true })
+                states |= AccessibilityStates.ReadOnly;
+
             if (overrides?.IsHidden == false && role == AccessibilityRole.None)
                 role = AccessibilityRole.Text;
             if (role == AccessibilityRole.None)
@@ -66,24 +73,49 @@ namespace MonoGame.PortableUI.Accessibility
                 && (role == AccessibilityRole.Text || role == AccessibilityRole.Image))
                 return null;
 
-            if (!control.IsEnabled)
+            var usable = IsUsable(control);
+            if (!usable)
             {
                 states |= AccessibilityStates.Disabled;
                 actions = AccessibilityActions.None;
             }
             if (ReferenceEquals(ScreenEngine.For(control)?.FocusedControl, control))
                 states |= AccessibilityStates.Focused;
-            if (control.IsFocusable && control.IsEnabled)
+            if (control.IsFocusable && usable)
                 actions |= AccessibilityActions.Focus;
 
-            return new AccessibilityNode(control, GetId(control), role, label ?? "", value, overrides?.Hint, states, actions,
-                control.ClippingRect, overrides?.IsLiveRegion ?? false);
+            // The explanation that sighted users get under the pointer, unless it already is the name.
+            var hint = overrides?.Hint ?? (control.ToolTip != label ? control.ToolTip : null);
+            return new AccessibilityNode(control, GetId(control), role, label ?? "", value, hint, states, actions,
+                control.ClippingRect, overrides?.IsLiveRegion ?? false)
+            {
+                Range = RangeOf(control),
+                HeadingLevel = role == AccessibilityRole.Heading ? Math.Clamp(overrides?.HeadingLevel ?? 1, 1, 9) : 0
+            };
+        }
+
+        private static AccessibilityRange? RangeOf(Control control) => control switch
+        {
+            Slider slider => new AccessibilityRange(slider.Value, slider.Minimum, slider.Maximum, slider.SmallChange, slider.LargeChange),
+            ProgressBar progress => new AccessibilityRange(progress.Value, progress.Minimum, progress.Maximum, 0, 0),
+            _ => null
+        };
+
+        /// <summary>False as well when a parent is disabled, as for the pointer.</summary>
+        private static bool IsUsable(Control control)
+        {
+            for (Control? current = control; current != null; current = current.Parent as Control)
+            {
+                if (!current.IsEnabled)
+                    return false;
+            }
+            return true;
         }
 
         /// <summary>Runs an action the way a screen reader requests it (call on the game thread).</summary>
         public static bool PerformAction(Control control, AccessibilityActions action)
         {
-            if (control == null || !control.IsEnabled)
+            if (control == null || !IsUsable(control))
                 return false;
             switch (action)
             {
@@ -104,6 +136,24 @@ namespace MonoGame.PortableUI.Accessibility
             }
         }
 
+        /// <summary>Sets a slider to the value a reader asked for (call on the game thread).</summary>
+        internal static bool SetValue(Control control, float value)
+        {
+            if (!IsUsable(control) || control is not Slider slider)
+                return false;
+            slider.Value = value;
+            return true;
+        }
+
+        /// <summary>Replaces the text of a text field, as dictation does (call on the game thread).</summary>
+        internal static bool SetValue(Control control, string text)
+        {
+            if (!IsUsable(control) || control is not TextBox { IsReadOnly: false } textBox)
+                return false;
+            textBox.Text = text;
+            return true;
+        }
+
         internal static int GetId(Control control)
         {
             if (control.AccessibilityId == 0)
@@ -111,7 +161,7 @@ namespace MonoGame.PortableUI.Accessibility
             return control.AccessibilityId;
         }
 
-        private static void Collect(Control control, List<AccessibilityNode> into)
+        private static void Collect(Control control, List<AccessibilityNode> into, Rect? visible, bool inScrollViewer)
         {
             if (control.IsGone || !control.IsVisible || control.AccessibilityIfCreated?.IsHidden == true)
                 return;
@@ -119,14 +169,30 @@ namespace MonoGame.PortableUI.Accessibility
             var node = Describe(control);
             if (node != null)
             {
+                node.IsOffscreen = visible is { } area && !Overlaps(area, node.Bounds);
+                node.InScrollViewer = inScrollViewer;
                 into.Add(node);
                 if (IsLeaf(node.Role))
                     return;
             }
 
+            if (control.ClipsDescendants)
+                visible = visible is { } outer ? Intersect(outer, control.ClippingRect) : control.ClippingRect;
+            inScrollViewer |= control is ScrollViewer;
+
             var count = control.VisualChildCount;
             for (var i = 0; i < count; i++)
-                Collect(control.GetVisualChild(i), into);
+                Collect(control.GetVisualChild(i), into, visible, inScrollViewer);
+        }
+
+        private static bool Overlaps(Rect area, Rect rect)
+            => rect.Left < area.Right && rect.Right > area.Left && rect.Top < area.Bottom && rect.Bottom > area.Top;
+
+        private static Rect Intersect(Rect a, Rect b)
+        {
+            var left = Math.Max(a.Left, b.Left);
+            var top = Math.Max(a.Top, b.Top);
+            return new Rect(left, top, Math.Max(0, Math.Min(a.Right, b.Right) - left), Math.Max(0, Math.Min(a.Bottom, b.Bottom) - top));
         }
 
         private static bool IsLeaf(AccessibilityRole role) => role != AccessibilityRole.List && role != AccessibilityRole.TabList;

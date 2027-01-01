@@ -14,6 +14,12 @@ namespace MonoGame.PortableUI
         public TimeSpan ToolTipLongPressDelay { get; set; } = TimeSpan.FromMilliseconds(650);
         public PointF ToolTipOffset { get; set; } = new PointF(12, 18);
         public float ToolTipScreenPadding { get; set; } = 8;
+
+        /// <summary>Distance between a control and a tooltip that sits above or below it (<see cref="Controls.ToolTipPlacement"/>).</summary>
+        public float ToolTipGap { get; set; } = 8;
+
+        /// <summary>A control that gets the focus by keyboard or gamepad shows its tooltip at once (default on).</summary>
+        public bool ToolTipOnKeyboardFocus { get; set; } = true;
         public IClipboardService ClipboardService { get; set; } = NullClipboardService.Instance;
 
         /// <summary>The platform software keyboard text fields raise (default: none, for desktop).</summary>

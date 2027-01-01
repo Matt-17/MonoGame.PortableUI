@@ -43,6 +43,56 @@ namespace MonoGame.PortableUI.Tests
         }
 
         [TestMethod]
+        [DataRow(ToolTipPlacement.Above, 200)]
+        [DataRow(ToolTipPlacement.Below, 200)]
+        [DataRow(ToolTipPlacement.Above, 0)]
+        public void Tooltip_sits_above_or_below_its_control_wherever_there_is_room(ToolTipPlacement placement, int top)
+        {
+            var engine = FallbackEngine.Reset();
+            engine.SetScreenSize(800, 600);
+            var screen = new TestScreen();
+            var button = new InspectableButton { Width = 160, Height = 32, ToolTip = "Run the action", ToolTipPlacement = placement };
+            screen.Content = button;
+            engine.NavigateToScreen(screen, ScreenTransition.None);
+            button.UpdateLayout(new Rect(300, top, 160, 32));
+
+            button.OnMouseEnter(new MouseEventArgs(new PointF(301, top + 1), new List<MouseButton>()));
+            ScreenSystem.TotalTime = TimeSpan.FromSeconds(1);
+            button.UpdateTimers();
+
+            var popup = (ToolTipPopup)typeof(Screen).GetField("_toolTip", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(screen)!;
+            var box = popup.BoundingRect;
+            Assert.AreEqual(380, box.Left + box.Width / 2, 1);
+            if (placement == ToolTipPlacement.Above && top > 0)
+                Assert.AreEqual(top - engine.Options.ToolTipGap, box.Bottom, 1);
+            else
+                Assert.AreEqual(top + 32 + engine.Options.ToolTipGap, box.Top, 1);
+        }
+
+        [TestMethod]
+        [DataRow(true)]
+        [DataRow(false)]
+        public void Tooltip_opens_for_the_control_the_keyboard_moves_to(bool wanted)
+        {
+            var engine = FallbackEngine.Reset();
+            engine.Options.ToolTipOnKeyboardFocus = wanted;
+            var screen = new TestScreen();
+            var button = AttachButton(screen);
+            button.ToolTip = "Run the action";
+            engine.NavigateToScreen(screen, ScreenTransition.None);
+
+            engine.FocusedControl = button;
+            Assert.IsFalse(screen.IsToolTipVisibleFor(button), "the pointer focused it");
+            engine.FocusedControl = null;
+            engine.KeyboardNavigationActive = true;
+            engine.FocusedControl = button;
+
+            Assert.AreEqual(wanted, screen.IsToolTipVisibleFor(button));
+            engine.FocusedControl = null;
+            Assert.IsFalse(screen.IsToolTipVisibleFor(button));
+        }
+
+        [TestMethod]
         public void Tooltip_popup_is_reused_and_shown_in_full_again_when_its_fade_out_is_interrupted()
         {
             var screen = new TestScreen();

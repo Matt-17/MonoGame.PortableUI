@@ -221,6 +221,27 @@ grid.SortBy(grid.Columns[0], ascending: true);
 grid.SelectionChanged += (_, _) => Console.WriteLine(grid.SelectedItem);
 ```
 
+## Screen Readers
+
+Controls describe themselves to screen readers: role, name (caption, tooltip or hint text), value and state, in the order of the keyboard focus. On Windows (DesktopGL and WindowsDX, trimmed apps included) one line connects Narrator, NVDA, JAWS and other UI Automation clients; on Linux and macOS it does nothing:
+
+```csharp
+_screenEngine = ScreenEngine.Initialize(this);
+WindowsAccessibilityBridge.TryAttach(this, _screenEngine);
+```
+
+`AndroidAccessibilityBridge` does the same for TalkBack. Add what a control cannot know by itself:
+
+```csharp
+iconButton.Accessibility.Label = "Delete save";
+iconButton.Accessibility.Hint = "Asks before it deletes";
+title.Accessibility.HeadingLevel = 1;
+score.Accessibility.IsLiveRegion = true;   // read out when its text changes
+ornament.Accessibility.IsHidden = true;
+```
+
+The tree is built only while a reader listens (`IsScreenReaderActive`), so leave the bridge attached.
+
 ## Projects
 
 - `src/MonoGame.PortableUI` contains the library (multi-targeted `net10.0` + `net10.0-windows` + `net10.0-android`).

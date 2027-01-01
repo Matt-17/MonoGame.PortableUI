@@ -248,7 +248,13 @@ namespace MonoGame.PortableUI.Text
 
             var raster = RasterScale(scale);
             position = AndroidBaseline(position, pixelSize, scale);
+            var measured = Zooms(raster) ? MeasureString(text, pixelSize).X : 0;
             pixelSize = GlyphPixelSize(pixelSize, raster);
+            if (measured > 0 && text.Length > 1)
+            {
+                DrawZoomed(spriteBatch, text, position, color, GetFont(Size(pixelSize) * raster), measured * scale.X, scale / raster * Correction(Size(pixelSize) * raster));
+                return;
+            }
             GetFont(Size(pixelSize) * raster).DrawText(spriteBatch, text, position, color, scale: scale / raster * Correction(Size(pixelSize) * raster));
         }
 
@@ -262,7 +268,13 @@ namespace MonoGame.PortableUI.Text
 
             var raster = RasterScale(scale);
             position = AndroidBaseline(position, pixelSize, scale);
+            var measured = Zooms(raster) ? MeasureString(text, pixelSize).X : 0;
             pixelSize = GlyphPixelSize(pixelSize, raster);
+            if (measured > 0 && text.Length > 1)
+            {
+                DrawZoomed(spriteBatch, text, position, color, GetFont(Size(pixelSize) * raster), measured * scale.X, scale / raster * Correction(Size(pixelSize) * raster));
+                return;
+            }
             GetFont(Size(pixelSize) * raster).DrawText(spriteBatch, text, position, color, scale: scale / raster * Correction(Size(pixelSize) * raster));
         }
 
@@ -295,6 +307,35 @@ namespace MonoGame.PortableUI.Text
             position = AndroidBaseline(position, pixelSize, scale);
             pixelSize = GlyphPixelSize(pixelSize, raster);
             GetFont(Size(pixelSize) * raster).DrawText(spriteBatch, text, position, color, scale: scale / raster * Correction(Size(pixelSize) * raster));
+        }
+
+        // Text under a resting Scale of its own control (or a parent's) is set at another size than it was measured at,
+        // and whole-pixel advances add up differently there: a line ended up to several percent beside its box.
+        private static bool Zooms(float raster) => Math.Abs(raster - DevicePixelsPerUnit()) > 0.001f;
+
+        /// <summary>Draws a line exactly <paramref name="width"/> pixels wide: the difference is spread between the glyphs, which stay on whole pixels.</summary>
+        private void DrawZoomed<T>(SpriteBatch spriteBatch, T text, Vector2 position, Color color, SpriteFontBase font, float width, Vector2 scale)
+        {
+            _snappedRenderer.Batch = spriteBatch;
+            if (text is string line)
+                font.DrawText(_snappedRenderer, line, position, color, scale: scale, characterSpacing: Spacing(font.MeasureString(line).X, line.Length));
+            else if (text is StringBuilder builder)
+                font.DrawText(_snappedRenderer, builder, position, color, scale: scale, characterSpacing: Spacing(font.MeasureString(builder).X, builder.Length));
+            _snappedRenderer.Batch = null;
+
+            float Spacing(float natural, int length) => (width / scale.X - natural) / (length - 1);
+        }
+
+        private readonly SnappedRenderer _snappedRenderer = new SnappedRenderer();
+
+        private sealed class SnappedRenderer : FontStashSharp.Interfaces.IFontStashRenderer
+        {
+            public SpriteBatch? Batch;
+
+            public GraphicsDevice GraphicsDevice => Batch!.GraphicsDevice;
+
+            public void Draw(Texture2D texture, Vector2 position, Rectangle? sourceRectangle, Color color, float rotation, Vector2 scale, float depth)
+                => Batch!.Draw(texture, new Vector2(MathF.Round(position.X), MathF.Round(position.Y)), sourceRectangle, color, rotation, Vector2.Zero, scale, SpriteEffects.None, depth);
         }
 
         private readonly PaddedRenderer _paddedRenderer = new PaddedRenderer();

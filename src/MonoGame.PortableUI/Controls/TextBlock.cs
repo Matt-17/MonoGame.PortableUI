@@ -288,9 +288,11 @@ namespace MonoGame.PortableUI.Controls
         /// it was added to a page on a <see cref="UISurface"/>).</summary>
         internal void MeasureForThisScreen()
         {
-            if (ActiveDynamicFont != null && _measuredFor != (ScreenEngine.For(this)?.DrawScale ?? 1f))
+            if (!IsMeasuredForThisScreen)
                 OnTextScaleChanged();
         }
+
+        internal bool IsMeasuredForThisScreen => ActiveDynamicFont == null || _measuredFor == (ScreenEngine.For(this)?.DrawScale ?? 1f);
 
         private Color _shadowColor = Color.Transparent;
         private Vector2 _shadowOffset = new Vector2(0, 3);

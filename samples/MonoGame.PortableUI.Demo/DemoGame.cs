@@ -52,6 +52,8 @@ namespace MonoGame.PortableUI.Demo
                 ClipboardService = OperatingSystem.IsWindows() ? new WindowsClipboardService() : NullClipboardService.Instance,
                 Theme = _activeThemePreset.CreateTheme()
             });
+            // Narrator, NVDA and JAWS read the demo and can operate it (does nothing off Windows).
+            MonoGame.PortableUI.Accessibility.WindowsAccessibilityBridge.TryAttach(this, _screenEngine);
             ApplyDemoMotionPace(_screenEngine);
             base.Initialize();
         }

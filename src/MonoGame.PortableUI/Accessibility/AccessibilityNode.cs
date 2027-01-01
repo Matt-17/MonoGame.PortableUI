@@ -38,7 +38,9 @@ namespace MonoGame.PortableUI.Accessibility
         Focused = 8,
         Expanded = 16,
         Password = 32,
-        Busy = 64
+        Busy = 64,
+        /// <summary>A text field that shows its text but takes none.</summary>
+        ReadOnly = 128
     }
 
     [Flags]
@@ -66,13 +68,22 @@ namespace MonoGame.PortableUI.Accessibility
 
         public AccessibilityRole? Role { get; set; }
 
+        /// <summary>States the control type does not know of, added to the derived ones (e.g. the selected button of a custom tab row).</summary>
+        public AccessibilityStates States { get; set; }
+
         /// <summary>True hides the control and its subtree from the reader; false forces it visible
         /// (e.g. an image that carries meaning); null uses the default.</summary>
         public bool? IsHidden { get; set; }
 
         /// <summary>Text that changes without interaction (score, timer, status) is announced when it does.</summary>
         public bool IsLiveRegion { get; set; }
+
+        /// <summary>1 (the title of a screen, default) to 9 for a heading, so a reader can jump between the sections.</summary>
+        public int? HeadingLevel { get; set; }
     }
+
+    /// <summary>The numbers behind a slider or progress bar.</summary>
+    public readonly record struct AccessibilityRange(float Value, float Minimum, float Maximum, float SmallChange, float LargeChange);
 
     /// <summary>One element of the platform-neutral accessibility tree (a snapshot; safe to read on any thread).</summary>
     public sealed class AccessibilityNode
@@ -110,12 +121,25 @@ namespace MonoGame.PortableUI.Accessibility
 
         public bool IsLiveRegion { get; }
 
+        /// <summary>Value and limits of a slider or progress bar, null for everything else.</summary>
+        public AccessibilityRange? Range { get; internal init; }
+
+        /// <summary>1 to 9 for a heading, 0 for everything else.</summary>
+        public int HeadingLevel { get; internal init; }
+
+        /// <summary>Scrolled out of view or outside the screen. Set while the tree is built, then fixed.</summary>
+        internal bool IsOffscreen { get; set; }
+
+        /// <summary>Can be scrolled into view. Set while the tree is built, then fixed.</summary>
+        internal bool InScrollViewer { get; set; }
+
         public bool Has(AccessibilityStates state) => (States & state) != 0;
 
         public override string ToString() => $"{Role} \"{Label}\"" + (Value != null ? $" = {Value}" : "") + (States != AccessibilityStates.None ? $" [{States}]" : "");
 
         internal bool SameAs(AccessibilityNode other)
             => Id == other.Id && Role == other.Role && Label == other.Label && Value == other.Value
-               && States == other.States && Bounds.Equals(other.Bounds);
+               && States == other.States && Bounds.Equals(other.Bounds) && IsOffscreen == other.IsOffscreen
+               && Range?.Minimum == other.Range?.Minimum && Range?.Maximum == other.Range?.Maximum;
     }
 }

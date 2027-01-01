@@ -546,7 +546,10 @@ namespace MonoGame.PortableUI
             _toasts?.Layer.InvalidateLayout(true);
         }
 
-        internal bool ApplyViewportSize(int width, int height)
+        /// <summary>The size of the window in pixels, from which the layout size follows. The screen component sets it in
+        /// every frame; call this only where there is none, such as in tests without a graphics device.</summary>
+        /// <returns>True if anything has changed.</returns>
+        public bool ApplyViewportSize(int width, int height)
         {
             if (Options.ScreenSizeMode != ScreenSizeMode.Viewport)
                 return false;

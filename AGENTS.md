@@ -249,6 +249,11 @@ pixels of the engine that shows the text, so measure through `TextBlock.MeasureT
 `ShowModal`. Platform hooks for Android live in the core's `#if ANDROID` files (`AndroidWindowInsets`,
 `AndroidOnScreenKeyboard`, `AndroidTextScaling`, `AndroidAccessibilityBridge`); they are compiled but not
 device-tested (`AndroidHaptics` is). There is no iOS head. Platform callbacks must go through `InvokeOnGameThread`.
+`WindowsAccessibilityBridge` (`#if !ANDROID`, both desktop targets) is the UI Automation provider: `Accessibility/Windows` holds hand-declared
+source-generated COM (`UiaInterop`, method order = vtable order; no `ComImport`, trimmed apps have no built-in COM), the pure mapping (`UiaMapping`), the published
+state (`UiaTree`) and the providers (root + one flat child per node). UIA calls arrive on its own threads, so providers read only the `UiaTree` snapshot and act
+through `UiaTree.Run`. The HWND comes from SDL's `SDL_GetWindowWMInfo` (`GameWindowHandle`); the bridge re-subclasses when MonoGame recreates the window.
+Test without a reader: the client classes of Windows PowerShell 5.1 (`Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes`) against the demo (`--mute`).
 Desktop window text input reaches exactly one engine per `Game`: the `UISurface` with
 `HasKeyboardFocus` (set directly or via `SurfaceFocusManager`), otherwise the regular engine(s);
 surface engines never type on their own. A display can be a text-mode screen (`TextGrid`): the

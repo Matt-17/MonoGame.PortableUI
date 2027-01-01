@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **Screen readers on Windows (`WindowsAccessibilityBridge`):** Narrator, NVDA, JAWS and every other UI Automation client see each control with its name, role, state, value and place, can operate it (press, toggle, select, set sliders and text, scroll into view, focus) and hear focus, state and live-region changes. One line, `WindowsAccessibilityBridge.TryAttach(game, engine)`, which does nothing on other systems; for DesktopGL and WindowsDX, also in trimmed apps (source-generated COM, no new dependency). The tree is only built once a reader asks for the window. The focus of a list is reported as its selected row, and what a reader does counts as keyboard navigation, so menus and dropdowns take the focus.
+- **More for the reader:** `Accessibility.HeadingLevel` (1 to 9), `AccessibilityNode.Range` (value, limits and steps of sliders and progress bars) and the state `ReadOnly` of text fields.
+- **Fix: a scrolled `ListBox` comes to rest.** Rows that were recycled during a layout pass asked for a theme refresh of the whole screen, whose layout pass recycled them again: a full layout pass in every frame, for as long as the list was scrolled. Controls that already show their theme no longer cause a refresh when they are added.
+- **Tooltips above or below their control, and with the keyboard:** `Control.ToolTipPlacement` puts a tooltip above or below its control instead of at the pointer, and `ScreenEngineOptions.ToolTipGap` sets the distance. Tooltips now also open for the control the keyboard moves to (`ScreenEngineOptions.ToolTipOnKeyboardFocus`, on by default). Screen readers get the tooltip as the description of its control, and `Accessibility.States` adds states to those a control reports itself.
+- **What lies under the pointer:** `Screen.GetControlAt(position)` returns the topmost control there that takes the pointer, a button or anything with a background, and null where the interface is open. A game can tell by it whether a click belongs to the interface or to the world behind it; hover events cannot, because a covered control stays hovered. `ScreenEngine.ApplyViewportSize` is public, so an interface without a graphics device can be tested in real window sizes.
+- **Fix: screen readers see what a disabled parent disables.** The buttons of a page that was disabled behind a question were read as usable, and could be pressed by the reader although the pointer could not reach them.
+- **Fix: a collapsed control takes no room.** With a `MinWidth` or `MinHeight` a control that is `IsGone` still held that much free in a `StackPanel` or `Canvas`.
+- **Fix: the margin comes on top of `MaxWidth` and `MinWidth` when a control is arranged, as it does when it is measured.** A label with both was given less room than it had been measured for, and lost the edges of its text.
+- **Fix: text in a control with a `Scale` of its own fits its box.** It was drawn with the letter widths of another size than it was measured at, up to three percent wider, so the last letter was cut off.
+
 ## 0.4.0-alpha.15
 
 Popups no longer outlive what they belong to, the passing pointer leaves the caret where it is, and labels wrap only where there is no room.

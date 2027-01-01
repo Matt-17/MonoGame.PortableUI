@@ -4,6 +4,7 @@ using Microsoft.Xna.Framework;
 using MonoGame.PortableUI.Common;
 using MonoGame.PortableUI.Controls;
 using MonoGame.PortableUI.Input;
+using MonoGame.PortableUI.Media;
 
 namespace MonoGame.PortableUI.Tests
 {
@@ -64,6 +65,33 @@ namespace MonoGame.PortableUI.Tests
             var button = new Button { Width = 80, Height = 30 };
             button.Click += (_, _) => clicked();
             return button;
+        }
+
+        [TestMethod]
+        public void The_control_at_a_place_is_the_topmost_one_that_takes_the_pointer()
+        {
+            static Border Box(Brush? ground, Control? content = null) => new Border
+            {
+                Width = 100, Height = 100, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top,
+                BackgroundBrush = ground, Content = content
+            };
+            var world = new Border { BackgroundBrush = Color.Transparent };
+            var button = Button(() => { });
+            var panel = Box(Color.Red, button);
+            var open = Box(null);
+            var layers = new Grid();
+            foreach (var layer in new Control[] { world, panel, open }) layers.AddChild(layer);
+            using var host = new Host(layers);
+            var screen = host.Engine.ActiveScreen!;
+            Assert.AreSame(world, screen.GetControlAt(new PointF(300, 200)));
+            Assert.AreSame(panel, screen.GetControlAt(new PointF(95, 95)), "A layer without a background lets the pointer through.");
+            var middle = new PointF(button.ClippingRect.Left + 5, button.ClippingRect.Top + 5);
+            Assert.AreSame(button, screen.GetControlAt(middle));
+            button.IsHitTestVisible = false;
+            Assert.AreSame(panel, screen.GetControlAt(middle));
+            panel.IsVisible = false;
+            Assert.AreSame(world, screen.GetControlAt(middle));
+            Assert.IsNull(screen.GetControlAt(new PointF(500, 200)));
         }
 
         [TestMethod]
