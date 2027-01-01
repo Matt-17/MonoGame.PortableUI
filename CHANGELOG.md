@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.4.0-alpha.16
+
+Apps can be used with a screen reader on Windows now. Tooltips also open with the keyboard, a game can ask what lies under the pointer, and labels are no longer cut off at their edges.
+
 - **Screen readers on Windows (`WindowsAccessibilityBridge`):** Narrator, NVDA, JAWS and every other UI Automation client see each control with its name, role, state, value and place, can operate it (press, toggle, select, set sliders and text, scroll into view, focus) and hear focus, state and live-region changes. One line, `WindowsAccessibilityBridge.TryAttach(game, engine)`, which does nothing on other systems; for DesktopGL and WindowsDX, also in trimmed apps (source-generated COM, no new dependency). The tree is only built once a reader asks for the window. The focus of a list is reported as its selected row, and what a reader does counts as keyboard navigation, so menus and dropdowns take the focus.
 - **More for the reader:** `Accessibility.HeadingLevel` (1 to 9), `AccessibilityNode.Range` (value, limits and steps of sliders and progress bars) and the state `ReadOnly` of text fields.
 - **Fix: a scrolled `ListBox` comes to rest.** Rows that were recycled during a layout pass asked for a theme refresh of the whole screen, whose layout pass recycled them again: a full layout pass in every frame, for as long as the list was scrolled. Controls that already show their theme no longer cause a refresh when they are added.
